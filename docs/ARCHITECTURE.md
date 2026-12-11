@@ -30,6 +30,7 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `tts/` | `TTSProvider` base with on-disk cache keyed by (provider, voice, lang, text, settings). Built-ins: `piper` (local, default), `google`. Custom: `"module:Class"` (ADR 0005) |
+| `llm/` | `LLMProvider` base (`gemini`, `openai`-compatible, or `"module:Class"`) |
 | `audio.py` | `Segment` (text or audio file + pause), `render_mp3()` via one ffmpeg call, silence cache |
 | `ru_text.py` | Russian numerals, plural forms, dates, times, temperatures — TTS-safe spelled-out text |
 | `yoto/` | Stdlib-only Yoto client: PKCE auth, token refresh, `streaming_playlist()`, `POST /content` |

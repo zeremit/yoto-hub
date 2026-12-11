@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import random
+from pathlib import Path
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
@@ -12,6 +13,7 @@ import httpx
 
 from morning.blocks import get_block
 from morning.core import Context, Segment
+from morning.writer import create_writer
 
 log = logging.getLogger(__name__)
 
@@ -23,8 +25,9 @@ def tz_of(config: dict[str, Any]) -> ZoneInfo:
 
 
 def build_segments(config: dict[str, Any], now: Optional[dt.datetime] = None,
-                   http: Optional[httpx.Client] = None) -> list[Segment]:
-    """Run every configured block in order. A failing block is logged and skipped."""
+                   http: Optional[httpx.Client] = None,
+                   work_dir: Optional[Path] = None) -> list[Segment]:
+    """Run every configured block, then pass spoken segments through the text writer."""
     now = now or dt.datetime.now(tz_of(config))
     own_http = http is None
     ctx = Context(
@@ -48,10 +51,16 @@ def build_segments(config: dict[str, Any], now: Optional[dt.datetime] = None,
                 segments += get_block(name)(ctx, opts)
             except Exception:
                 log.exception("Block '%s' failed, skipping", name)
+        spoken = [s for s in segments if not s.audio_file]
+        audio = [s for s in segments if s.audio_file]
+        try:
+            spoken = create_writer(config).write(spoken, ctx, work_dir=work_dir)
+        except Exception:
+            log.exception("Text writer failed, falling back to local templates")
+        return spoken + audio
     finally:
         if own_http:
             ctx.http.close()
-    return segments
 
 
 def fallback_segments(config: dict[str, Any]) -> list[Segment]:

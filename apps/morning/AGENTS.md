@@ -19,6 +19,8 @@ App-specific rules. Hub rules in `../../AGENTS.md` apply too.
   5. tests in `tests/test_blocks.py` (mock HTTP with `httpx.MockTransport`).
 - Blocks must be **deterministic per day** — use `ctx.rng` / `ctx.pick()`, never `random` directly.
 - Blocks must **fail soft**: on external errors return `[]` (the episode still plays).
+- Text writers (`morning/writer/`) must **always fall back to local template segments**
+  on any error or invalid output (ADR 0004).
 - Russian numbers/dates/times: use `yoto_common.ru_text` — never put digits into TTS text.
 - Phrases are for a 6-year-old: short sentences, warm tone, no sarcasm.
 - Polish text must be marked `lang="pl"` so the Polish voice reads it.

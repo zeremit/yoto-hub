@@ -1,0 +1,52 @@
+"""Google Gemini API provider (Google AI Studio key).
+
+llm:
+  provider: gemini
+  gemini:
+    api_key: ${GEMINI_API_KEY}
+    model: gemini-2.5-flash
+    temperature: 0.9
+    timeout: 30
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+
+from yoto_common.llm import LLMProvider
+
+BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+DEFAULT_MODEL = "gemini-2.5-flash"
+
+
+class GeminiLLM(LLMProvider):
+    name = "gemini"
+
+    def generate(self, system: str, prompt: str, json_mode: bool = False) -> str:
+        api_key = self.options.get("api_key")
+        if not api_key:
+            raise RuntimeError("llm.gemini.api_key is not set")
+        model = self.options.get("model", DEFAULT_MODEL)
+        gen_cfg: dict[str, Any] = {"temperature": float(self.options.get("temperature", 0.9))}
+        if json_mode:
+            gen_cfg["responseMimeType"] = "application/json"
+        body: dict[str, Any] = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": gen_cfg,
+        }
+        if system:
+            body["systemInstruction"] = {"parts": [{"text": system}]}
+
+        url = f"{BASE_URL}/models/{model}:generateContent"
+        timeout = float(self.options.get("timeout", 30))
+        headers = {"x-goog-api-key": api_key}
+        if self.http is not None:
+            r = self.http.post(url, headers=headers, json=body, timeout=timeout)
+        else:
+            r = httpx.post(url, headers=headers, json=body, timeout=timeout)
+        r.raise_for_status()
+        data = r.json()
+        parts = data["candidates"][0]["content"]["parts"]
+        return "".join(p.get("text", "") for p in parts).strip()

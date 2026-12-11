@@ -35,11 +35,11 @@ def main() -> None:
         d = dt.date.fromisoformat(args.date)
         now = now.replace(year=d.year, month=d.month, day=d.day, hour=7, minute=30)
 
-    segments = build_segments(config, now)
+    work = Path(args.work_dir)
+    segments = build_segments(config, now, work_dir=work)
     if args.text or not args.out:
         print(segments_to_text(segments))
     if args.out:
-        work = Path(args.work_dir)
         work.mkdir(parents=True, exist_ok=True)
         render_mp3(segments, create_provider(config.get("tts", {}), work), Path(args.out), work)
         print(f"Saved {args.out}")

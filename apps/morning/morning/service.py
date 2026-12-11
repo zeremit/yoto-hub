@@ -97,7 +97,7 @@ class Renderer:
                 config = self.config()
                 self.ensure_fallback(config)
                 now = self.now(config)
-                segments = build_segments(config, now)
+                segments = build_segments(config, now, work_dir=self.settings.data_dir)
                 bitrate = (config.get("audio") or {}).get("bitrate", "128k")
                 render_mp3(segments, self.tts(config), self.episode, self.settings.data_dir, bitrate)
                 self.transcript.write_text(segments_to_text(segments), encoding="utf-8")

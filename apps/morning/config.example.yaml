@@ -4,6 +4,7 @@
 child:
   name: Тима          # how to address the child in Russian
   name_pl: Tymek      # ...and in Polish
+  age: 6
 
 timezone: Europe/Warsaw
 location:
@@ -23,6 +24,27 @@ render:
 
 fallback:
   text: "Доброе утро, Тима! Выпуск ещё готовится. Приложи карточку через минутку!"
+
+# --- Text writer (pluggable, always falls back to local templates) --------
+writer:
+  provider: local               # local (templates, default) | llm | "my_module:MyWriter"
+  llm:
+    cache: true                 # cache by (date, facts) so weather polls don't re-call LLM
+    # styles:                   # optional custom daily styles (cycled by date)
+    #   - "тёплый и весёлый ведущий детского утреннего радио"
+    # extra_instructions: ""
+
+llm:
+  provider: gemini              # gemini | openai (works with OpenAI, DeepSeek, Ollama) | "mod:Cls"
+  gemini:
+    api_key: ${GEMINI_API_KEY}
+    model: gemini-2.5-flash
+    temperature: 0.9
+  openai:
+    api_key: ${OPENAI_API_KEY}
+    base_url: https://api.openai.com/v1
+    model: gpt-4o-mini
+    temperature: 0.9
 
 # --- Text-to-speech (pluggable) -------------------------------------------
 tts:

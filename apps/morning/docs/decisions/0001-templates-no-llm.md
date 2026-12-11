@@ -1,6 +1,6 @@
 # 0001. Templates instead of an LLM for text
 
-- **Status:** accepted
+- **Status:** accepted; extended by [0004](0004-pluggable-text-writer.md) (optional pluggable LLM writer with template fallback)
 - **Date:** 2026-12-11
 
 ## Context

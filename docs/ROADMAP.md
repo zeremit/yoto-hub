@@ -20,5 +20,4 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 - [ ] **evening** — "tomorrow you have…" card (reuses morning schedule data).
 - [ ] **voices** — Telegram bot: voice messages from relatives appear on a card.
 - [ ] Calendar source (Google / Synology / iCloud via iCal URL) shared by morning & evening.
-- [ ] Optional LLM for livelier texts (feature flag; cloud API).
 - [ ] Custom 16×16 pixel icons for cards.

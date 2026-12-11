@@ -32,6 +32,7 @@ today, what's coming up, one useful Polish word, a riddle and a song.
 | FR-8 | `music` | Random song (per day) from the mounted music folder; optional trim with fade-out and volume | Missing/empty folder -> block omitted |
 | FR-9 | blocks | Order and options configurable via `blocks:`; unknown/failing block is skipped and logged | Episode still renders |
 | FR-10 | phrasing | Phrase variants chosen deterministically per day | Same text for re-renders within a day (except weather values) |
+| FR-11 | `writer` | Pluggable text writer (`local` default, or `llm` via `gemini`/`openai`/custom) rewrites template facts into varied daily scripts while preserving `pl` segments and music | `local` needs no keys; `llm` caches by `(date, facts)` and falls back to `local` on any API/validation error |
 
 ## Rendering & serving (see ADR 0003)
 | ID | Requirement |
@@ -62,7 +63,7 @@ today, what's coming up, one useful Polish word, a riddle and a song.
 | GET | `/health` | Render status: `fresh`, `rendered_at`, `render_seconds`, `next_render`, … |
 
 ## Non-goals (v1)
-- LLM-generated text (ADR 0001).
+- Running a local LLM on the DS718+ CPU (too slow; cloud/LAN API is supported via `writer`).
 - Calendar integration (planned, see ROADMAP).
 - Evening card (separate app).
 - Per-request personalisation.

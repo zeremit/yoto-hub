@@ -6,7 +6,8 @@
 | `morning/main.py` | FastAPI app factory, endpoints, token check |
 | `morning/service.py` | `Renderer`: output files, render lock, background loop, `file_to_serve()`, `health()` |
 | `morning/scheduler.py` | Pure logic: `RenderCfg`, `RenderMeta`, `render_due()`, `next_render_at()`, `choose_file()` |
-| `morning/episode.py` | `build_segments()` runs blocks; `fallback_segments()` |
+| `morning/episode.py` | `build_segments()` runs blocks + writer; `fallback_segments()` |
+| `morning/writer/` | Pluggable text writer (`local` default, `llm` with fallback to local; ADR 0004) |
 | `morning/core.py` | `Context` passed to blocks |
 | `morning/blocks/*` | Content blocks registered with `@block(name)` |
 | `morning/config.py` | YAML loading with `${ENV}` interpolation |
@@ -56,13 +57,14 @@ sequenceDiagram
 |---|---|
 | `voices/` | Piper models (auto-downloaded) |
 | `tts-cache/<provider>/` | WAV per phrase (content-addressed) |
+| `text-cache/` | Cached LLM-rewritten scripts (keyed by date, model, facts) |
 | `silence/` | Cached pauses |
 | `out/episode.mp3`, `episode.txt`, `meta.json` | Current episode |
 | `out/fallback.mp3`, `fallback.txt` | Placeholder |
 
 ## Configuration
 See `config.example.yaml` (commented). Sections: `child`, `timezone`, `location`, `render`,
-`fallback`, `tts`, `audio`, `blocks`, `schedule`, `countdown`, `music`.
+`fallback`, `writer`, `llm`, `tts`, `audio`, `blocks`, `schedule`, `countdown`, `music`.
 
 ## Runtime
 - Container: `python:3.12-slim` + ffmpeg; `uvicorn morning.main:app_factory --factory` on `:8080`.

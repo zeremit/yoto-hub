@@ -15,6 +15,6 @@
 ## Later
 - [ ] Calendar source for one-off events (iCal URL: Google / Synology / iCloud)
 - [ ] Auto-play at wake-up time without a card (Yoto MQTT command) — may live in `remote`
-- [ ] Optional LLM flag for livelier phrasing (cloud API, ADR needed)
+- [x] Pluggable text writer (`local` templates default, optional `llm` with automatic fallback; ADR 0004)
 - [ ] Expand `polish_words.yaml` / `riddles_ru.yaml` (seasonal sets)
 - [ ] Custom 16×16 card icon
