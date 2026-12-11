@@ -5,7 +5,8 @@ App folders have their own `AGENTS.md` with additional, app-specific rules.
 
 ## What this is
 A monorepo of small self-hosted apps for a **Yoto Player** (kids' audio player).
-Apps run as Docker containers on a Synology NAS behind a Caddy gateway; the
+Apps run as Docker containers on a Synology NAS behind a Caddy gateway and Nginx Proxy
+Manager (TLS); images are built by GitHub Actions and pulled from GHCR. The
 player streams audio from them via Yoto "Make Your Own" cards with `stream` tracks.
 Start with `docs/VISION.md` and `docs/ARCHITECTURE.md`.
 
@@ -16,7 +17,9 @@ Start with `docs/VISION.md` and `docs/ARCHITECTURE.md`.
 | `apps/<name>/` | One app = one container. Own `AGENTS.md`, `docs/`, `Dockerfile`, tests |
 | `libs/yoto_common/` | Shared code: TTS providers, audio rendering, Russian text, Yoto API client |
 | `tools/` | CLI helpers run on a laptop (e.g. `yoto_card.py`) |
-| `gateway/Caddyfile` | Path routing: `/<app>/*` -> `<app>:8080` |
+| `gateway/` | Caddy image: path routing `/<app>/*` -> `<app>:8080` |
+| `deploy/` | Production compose + `.env.example` for the NAS (pre-built images) |
+| `.github/workflows/` | CI: tests, then build & push images to GHCR |
 
 **Docs live next to the code they describe.** Cross-app concerns go to `docs/`;
 app-only concerns go to `apps/<name>/docs/`.
@@ -41,8 +44,9 @@ app-only concerns go to `apps/<name>/docs/`.
 - Stream endpoints must respond immediately — **never render audio on request**
   (the player times out). Pre-render in the background.
 - New app checklist: `apps/<name>/` with `AGENTS.md`, `docs/SPEC.md`, `Dockerfile`, tests;
-  route in `gateway/Caddyfile`; service in `docker-compose.yml`; paths in `pytest.ini`;
-  entry in `docs/VISION.md` app list.
+  route in `gateway/Caddyfile`; service in **both** `docker-compose.yml` (local build) and
+  `deploy/docker-compose.yml` (image); matrix entry in `.github/workflows/build.yml`;
+  paths in `pytest.ini`; entry in `docs/VISION.md` app list.
 
 ## Commands
 ```
@@ -50,5 +54,6 @@ make venv     # create .venv
 make test     # all tests
 make text     # print today's morning transcript (DATE=YYYY-MM-DD)
 make dev      # run morning app locally (SECRET_TOKEN=... make dev)
-make up       # docker compose up -d --build
+make up       # local docker compose up -d --build
 ```
+Deploy = push to `main` (CI publishes images), then on the NAS: `docker compose pull && docker compose up -d`.

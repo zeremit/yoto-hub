@@ -4,8 +4,8 @@
 
 ```mermaid
 flowchart LR
-    Y["Yoto Player"] -->|"HTTPS GET at play time"| SP["Synology reverse proxy<br/>yoto.DOMAIN · Let's Encrypt"]
-    SP -->|"http://localhost:8085"| GW["gateway (Caddy)"]
+    Y["Yoto Player"] -->|"HTTPS GET at play time"| SP["Nginx Proxy Manager<br/>yoto.DOMAIN · Let's Encrypt"]
+    SP -->|"http://NAS:8085"| GW["gateway (Caddy)"]
     GW -->|"/morning/*"| M["morning :8080"]
     GW -.->|"/remote/* (future)"| R["remote"]
     M --- L["libs/yoto_common"]
@@ -13,7 +13,7 @@ flowchart LR
     YC -->|"card -> stream URL"| Y
 ```
 
-- **Synology reverse proxy** terminates TLS for `yoto.<domain>` (one rule, one certificate).
+- **Nginx Proxy Manager** (already on the NAS) terminates TLS for `yoto.<domain>` (one proxy host). See ADR 0007.
 - **Gateway** (Caddy, `gateway/Caddyfile`) routes by path prefix and strips it:
   `/morning/<token>/episode.mp3` -> `morning:8080/<token>/episode.mp3`. See ADR 0002.
 - **Apps** are independent containers listening on `:8080`, not exposed directly.
@@ -35,15 +35,20 @@ flowchart LR
 | `yoto/` | Stdlib-only Yoto client: PKCE auth, token refresh, `streaming_playlist()`, `POST /content` |
 
 ## Configuration & secrets
-- Each app: `apps/<name>/config.yaml` (git-ignored; template `config.example.yaml`),
-  mounted read-only, re-read at runtime. `${ENV_VAR}` interpolation supported.
-- Secrets: `.env` at the repo root (git-ignored), passed via `docker-compose.yml`.
+- Each app: `config.example.yaml` in git; the real config lives on the NAS as
+  `config/<app>.yaml`, mounted read-only and re-read at runtime. `${ENV_VAR}` interpolation supported.
+- Secrets: `.env` next to the compose file (git-ignored).
 - Persistent state: `data/<app>/` (voices, TTS cache, rendered output).
 
-## Deployment (ADR 0003)
+## Build & deployment (ADR 0006)
 ```
-laptop: git push  ->  GitHub (private)  ->  NAS: git pull && docker compose up -d --build
+laptop: git push -> GitHub Actions: pytest -> build linux/amd64 images -> ghcr.io (private)
+NAS:    docker compose pull && docker compose up -d      (deploy/docker-compose.yml)
 ```
+- Images: `ghcr.io/zeremit/yoto-hub-<app>` and `ghcr.io/zeremit/yoto-hub-gateway`;
+  tags `latest`, `sha-<short>` (pin/rollback via `IMAGE_TAG` in `.env`).
+- NAS folder: `docker-compose.yml`, `.env`, `config/<app>.yaml`, `data/`. No git, no builds.
+- Root `docker-compose.yml` builds locally (development).
 
 ## Testing
 `make test` runs `pytest` over `libs/yoto_common/tests` and `apps/*/tests` (see `pytest.ini`).

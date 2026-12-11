@@ -1,0 +1,47 @@
+# yoto-hub — production compose for the Synology NAS (pre-built images from GHCR).
+#
+# Folder on the NAS (e.g. /volume1/docker/yoto-hub):
+#   docker-compose.yml   <- this file
+#   .env                 <- from .env.example
+#   config/morning.yaml  <- from apps/morning/config.example.yaml
+#   data/                <- created automatically
+#
+# One-time: sudo docker login ghcr.io -u <github-user>   (PAT with read:packages)
+# Update:   sudo docker compose pull && sudo docker compose up -d
+#
+# TLS is terminated by Nginx Proxy Manager: proxy host yoto.<domain> -> http://<nas-ip>:8085
+# (or, if NPM shares the "proxy" network below, -> http://yoto-gateway:80).
+
+services:
+  gateway:
+    image: ghcr.io/zeremit/yoto-hub-gateway:${IMAGE_TAG:-latest}
+    container_name: yoto-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8085}:80"
+    depends_on:
+      - morning
+    networks: [default]
+    # networks: [default, proxy]
+
+  morning:
+    image: ghcr.io/zeremit/yoto-hub-morning:${IMAGE_TAG:-latest}
+    container_name: yoto-morning
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Warsaw
+      - SECRET_TOKEN=${MORNING_SECRET_TOKEN:?set MORNING_SECRET_TOKEN in .env}
+      - GOOGLE_TTS_API_KEY=${GOOGLE_TTS_API_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ./config/morning.yaml:/config/config.yaml:ro
+      - ./data/morning:/data
+      - ${MORNING_MUSIC_DIR:-./data/music}:/music:ro
+
+# To let Nginx Proxy Manager reach the gateway by container name instead of a host port:
+# create/choose a shared network (e.g. the one NPM is on), uncomment below and the
+# `networks` line of the gateway, and remove its `ports`.
+# networks:
+#   proxy:
+#     external: true
+#     name: npm_default

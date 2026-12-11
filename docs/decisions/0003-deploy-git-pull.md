@@ -1,6 +1,6 @@
 # 0003. Deploy via private GitHub repo and `git pull` on the NAS
 
-- **Status:** accepted
+- **Status:** superseded by [0006](0006-prebuilt-images-ghcr.md)
 - **Date:** 2026-12-11
 
 ## Context

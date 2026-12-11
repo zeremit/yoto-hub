@@ -1,6 +1,6 @@
 # 0002. Caddy gateway with path-based routing
 
-- **Status:** accepted
+- **Status:** accepted; TLS part amended by [0007](0007-nginx-proxy-manager-tls.md)
 - **Date:** 2026-12-11
 
 ## Context

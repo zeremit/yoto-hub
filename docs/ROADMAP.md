@@ -5,7 +5,9 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 ## Now
 - [x] Monorepo structure, shared lib, gateway
 - [x] **morning** MVP (see [apps/morning/docs/ROADMAP.md](../apps/morning/docs/ROADMAP.md))
-- [ ] First deploy to Synology + HTTPS on `yoto.<domain>`
+- [x] CI: tests + private images on GHCR (ADR 0006)
+- [ ] First deploy to the DS718+ with `deploy/docker-compose.yml`
+- [ ] Nginx Proxy Manager host `yoto.<domain>` -> gateway (ADR 0007)
 - [ ] Register app on yoto.dev, create the morning card, verify on the 1st-gen player
 
 ## Next

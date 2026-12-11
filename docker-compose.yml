@@ -1,13 +1,14 @@
-# yoto-hub: gateway + apps. Run from the repo root: docker compose up -d --build
+# yoto-hub — LOCAL build of gateway + apps (development / testing).
+# Production on the NAS uses pre-built images: see deploy/docker-compose.yml.
+# Run from the repo root: docker compose up -d --build
 services:
   gateway:
-    image: caddy:2-alpine
+    build:
+      context: gateway
     container_name: yoto-gateway
     restart: unless-stopped
     ports:
-      - "8085:80"                 # Synology reverse proxy (HTTPS) -> localhost:8085
-    volumes:
-      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - "8085:80"
     depends_on:
       - morning
 

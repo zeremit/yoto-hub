@@ -12,16 +12,18 @@ Specs: [VISION](docs/VISION.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [ROAD
 
 ```
 MYO card -> Yoto Player -> https://yoto.<domain>/morning/<SECRET>/episode.mp3
-                              -> Synology reverse proxy (TLS) -> gateway (Caddy) -> morning
+             -> Nginx Proxy Manager (TLS) -> gateway (Caddy) :8085 -> morning :8080
 ```
 
 ## Repository layout
 ```
-apps/<name>/        one app = one container (own AGENTS.md, docs/, tests)
-libs/yoto_common/   shared: TTS providers, audio rendering, Russian text, Yoto API client
-gateway/            Caddyfile: /<app>/* -> <app>:8080
-tools/              yoto_card.py — create a streaming card
-docs/               hub-level specs and ADRs
+apps/<name>/          one app = one container (own AGENTS.md, docs/, tests)
+libs/yoto_common/     shared: TTS providers, audio rendering, Russian text, Yoto API client
+gateway/              Caddy image: /<app>/* -> <app>:8080
+deploy/               production docker-compose.yml + .env.example for the NAS
+.github/workflows/    CI: tests -> build & push images to ghcr.io (private)
+tools/                yoto_card.py — create a streaming card
+docs/                 hub-level specs and ADRs
 ```
 
 ## Local development (macOS)
@@ -38,19 +40,33 @@ Episodes are **pre-rendered** in the background (05:30 full render, every 20 min
 plus on new day / config change). Tapping the card just downloads the ready file.
 If today's episode is not ready yet, a short fallback plays. Details: [ADR 0003](apps/morning/docs/decisions/0003-prerender-schedule.md).
 
-## Deploy to Synology
+## Build
+Every push to `main` runs the tests and publishes private images (ADR 0006):
+- `ghcr.io/zeremit/yoto-hub-morning:latest` / `:sha-<short>`
+- `ghcr.io/zeremit/yoto-hub-gateway:latest` / `:sha-<short>`
 
-### 1. First-time setup (SSH into the NAS)
+Check progress in the repo's **Actions** tab; images appear under **Packages**.
+
+## Deploy to the DS718+
+
+### 1. One-time: allow the NAS to pull private images
+Create a GitHub **Personal access token (classic)** with only `read:packages`
+(GitHub -> Settings -> Developer settings -> Personal access tokens). Then on the NAS (SSH):
 ```bash
-cd /volume1/docker
-git clone git@github.com:<you>/yoto-hub.git
-cd yoto-hub
-cp .env.example .env                                  # set MORNING_SECRET_TOKEN=$(openssl rand -hex 16)
-cp apps/morning/config.example.yaml apps/morning/config.yaml   # edit: schedule, countdowns, ...
-mkdir -p data/morning data/music
-sudo docker compose up -d --build
+sudo docker login ghcr.io -u zeremit      # paste the token as the password
 ```
-Or with Container Manager: **Project -> Create**, path `/volume1/docker/yoto-hub`, use the existing `docker-compose.yml`.
+
+### 2. One-time: project folder
+```bash
+mkdir -p /volume1/docker/yoto-hub/config && cd /volume1/docker/yoto-hub
+# copy from this repo:
+#   deploy/docker-compose.yml          -> ./docker-compose.yml
+#   deploy/.env.example                -> ./.env            (set MORNING_SECRET_TOKEN=$(openssl rand -hex 16))
+#   apps/morning/config.example.yaml   -> ./config/morning.yaml   (edit schedule, countdowns, ...)
+sudo docker compose up -d
+```
+(`docker-compose` with a dash on older DSM.) Container Manager -> **Project -> Create** with this
+folder works too.
 
 Check on the LAN:
 - `http://<nas-ip>:8085/health` -> `ok`
@@ -60,16 +76,17 @@ Check on the LAN:
 
 The first start downloads Piper voices (~60 MB each); until then requests get `503` or the fallback.
 
-### 2. HTTPS on the domain
-1. DNS: `A` record `yoto.<domain>` -> external IP (or CNAME to your Synology DDNS). Forward port 443 to the NAS.
-2. DSM -> Control Panel -> Login Portal -> Advanced -> **Reverse Proxy** -> Create:
-   source `HTTPS yoto.<domain>:443` -> destination `HTTP localhost:8085`.
-3. DSM -> Control Panel -> Security -> **Certificate** -> Add -> Let's Encrypt for `yoto.<domain>`,
-   then *Settings* -> assign it to the `yoto.<domain>` reverse-proxy entry.
+### 3. HTTPS in Nginx Proxy Manager
+**Hosts -> Proxy Hosts -> Add Proxy Host**
+- Domain: `yoto.<domain>` (DNS `A`/`CNAME` must point to your public IP; ports 80/443 forwarded to NPM)
+- Scheme `http`, Forward Hostname/IP `<nas-ip>`, Port `8085`
+  (or `yoto-gateway` / `80` if NPM and the gateway share a Docker network — see comments in `deploy/docker-compose.yml`)
+- Block Common Exploits: on
+- **SSL** tab: Request a new Let's Encrypt certificate, Force SSL, HTTP/2
 
 Verify from a phone on mobile data: `https://yoto.<domain>/morning/<SECRET>/episode.mp3`.
 
-### 3. Create the Yoto card (on the Mac, once)
+### 4. Create the Yoto card (on the Mac, once)
 1. https://yoto.dev -> create an app -> copy the **Client ID**; allow redirect URL `http://127.0.0.1:8787/callback`.
 2. ```bash
    python3 tools/yoto_card.py --client-id <CLIENT_ID> --app morning \
@@ -79,7 +96,9 @@ Verify from a phone on mobile data: `https://yoto.<domain>/morning/<SECRET>/epis
 
 ### Updating
 ```bash
-cd /volume1/docker/yoto-hub && git pull && sudo docker compose up -d --build
+cd /volume1/docker/yoto-hub && sudo docker compose pull && sudo docker compose up -d
 ```
-Config edits (`apps/morning/config.yaml`) need no rebuild — they apply on the next render
+Roll back: set `IMAGE_TAG=sha-xxxxxxx` in `.env` and run the same command.
+
+Config edits (`config/morning.yaml`) need no restart — they apply on the next render
 (within ~30 s), or force it: `https://yoto.<domain>/morning/<SECRET>/refresh`.
