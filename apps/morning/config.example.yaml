@@ -38,12 +38,12 @@ llm:
   provider: gemini              # gemini | openai (works with OpenAI, DeepSeek, Ollama) | "mod:Cls"
   gemini:
     api_key: ${GEMINI_API_KEY}
-    model: gemini-2.5-flash
+    model: ${GEMINI_MODEL:-gemini-2.5-flash}
     temperature: 0.9
   openai:
     api_key: ${OPENAI_API_KEY}
-    base_url: https://api.openai.com/v1
-    model: gpt-4o-mini
+    base_url: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    model: ${OPENAI_MODEL:-gpt-4o-mini}
     temperature: 0.9
 
 # --- Text-to-speech (pluggable) -------------------------------------------

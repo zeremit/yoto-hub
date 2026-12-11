@@ -74,3 +74,16 @@ def test_openai_cloud_requires_api_key():
     llm = create_llm({"provider": "openai", "openai": {}})
     with pytest.raises(RuntimeError, match="api_key"):
         llm.generate("s", "p")
+
+
+def test_empty_model_falls_back_to_default():
+    seen = {}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen["url"] = str(req.url)
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    llm = create_llm({"provider": "gemini", "gemini": {"api_key": "k", "model": ""}}, http=client)
+    assert llm.generate("s", "p") == "ok"
+    assert "/models/gemini-2.5-flash:generateContent" in seen["url"]

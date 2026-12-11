@@ -28,7 +28,7 @@ class GeminiLLM(LLMProvider):
         api_key = self.options.get("api_key")
         if not api_key:
             raise RuntimeError("llm.gemini.api_key is not set")
-        model = self.options.get("model", DEFAULT_MODEL)
+        model = self.options.get("model") or DEFAULT_MODEL
         gen_cfg: dict[str, Any] = {"temperature": float(self.options.get("temperature", 0.9))}
         if json_mode:
             gen_cfg["responseMimeType"] = "application/json"

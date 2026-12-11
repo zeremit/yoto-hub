@@ -137,3 +137,14 @@ def test_episode_preserves_music_and_falls_back_on_broken_writer(tmp_path):
     segs_fb = build_segments(broken_cfg, dt.datetime(2026, 12, 12, 7, 30, tzinfo=TZ), work_dir=tmp_path)
     assert any("Тима" in s.text for s in segs_fb)
     assert segs_fb[-1].audio_file == Path(song)
+
+
+def test_config_env_default_used_when_env_is_empty(tmp_path, monkeypatch):
+    from morning.config import load_config
+
+    p = tmp_path / "c.yaml"
+    p.write_text("model: ${GEMINI_MODEL:-gemini-2.5-flash}\n", encoding="utf-8")
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    assert load_config(p)["model"] == "gemini-2.5-flash"
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-pro")
+    assert load_config(p)["model"] == "gemini-2.5-pro"

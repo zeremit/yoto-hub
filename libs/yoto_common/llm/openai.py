@@ -26,7 +26,7 @@ class OpenAILLM(LLMProvider):
     name = "openai"
 
     def generate(self, system: str, prompt: str, json_mode: bool = False) -> str:
-        base_url = str(self.options.get("base_url", DEFAULT_BASE_URL)).rstrip("/")
+        base_url = str(self.options.get("base_url") or DEFAULT_BASE_URL).rstrip("/")
         api_key = self.options.get("api_key", "")
         if not api_key and "api.openai.com" in base_url:
             raise RuntimeError("llm.openai.api_key is not set")
@@ -37,7 +37,7 @@ class OpenAILLM(LLMProvider):
         messages.append({"role": "user", "content": prompt})
 
         body: dict[str, Any] = {
-            "model": self.options.get("model", DEFAULT_MODEL),
+            "model": self.options.get("model") or DEFAULT_MODEL,
             "messages": messages,
             "temperature": float(self.options.get("temperature", 0.9)),
         }

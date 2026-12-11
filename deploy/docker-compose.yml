@@ -32,7 +32,10 @@ services:
       - TZ=Europe/Warsaw
       - SECRET_TOKEN=${MORNING_SECRET_TOKEN:?set MORNING_SECRET_TOKEN in .env}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-}
       - GOOGLE_TTS_API_KEY=${GOOGLE_TTS_API_KEY:-}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
     volumes:
