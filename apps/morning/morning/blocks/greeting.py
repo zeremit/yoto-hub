@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from morning.blocks import block
+from morning.blocks.schedule import has_kindergarten
 from morning.core import Context, Segment
 from yoto_common.ru_text import WEEKDAYS, date_words
 
@@ -18,7 +19,7 @@ def greeting(ctx: Context, opts: dict) -> list[Segment]:
     day = f"Сегодня {WEEKDAYS[wd]}, {date_words(ctx.today)}."
 
     extra = ""
-    if wd == 4:
+    if wd == 4 and has_kindergarten(ctx):
         extra = " Последний день садика на этой неделе, а потом выходные!"
     elif wd == 0:
         extra = " Начинается новая неделя!"

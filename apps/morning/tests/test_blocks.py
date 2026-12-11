@@ -8,7 +8,9 @@ import httpx
 import pytest
 
 from morning.blocks.countdown import countdown, next_occurrence
-from morning.blocks.schedule import items_for_today, schedule
+from morning.blocks.greeting import greeting
+from morning.blocks.polish_word import polish_word
+from morning.blocks.schedule import has_kindergarten, items_for_today, schedule
 from morning.blocks.weather import clothes, weather
 from morning.core import Context
 from morning.episode import build_segments, fallback_segments
@@ -119,6 +121,25 @@ def test_clothes_rain_vs_wet_snow():
     assert any("дождевик" in t for t in clothes(10, 61, 80, 12))
     tips = clothes(3, 71, 80, 5)
     assert any("мокрый снег" in t for t in tips) and not any("дождевик" in t for t in tips)
+
+
+def test_no_kindergarten_on_weekend_or_holiday():
+    cfg = {"schedule": {
+        "weekly": {"friday": [{"title": "садик"}]},
+        "dates": {"2026-12-25": {"replace": True, "items": [{"title": "садика нет, праздник"}]}},
+    }}
+    assert has_kindergarten(make_ctx(dt.date(2026, 12, 11), cfg)) is True   # Friday
+    assert has_kindergarten(make_ctx(dt.date(2026, 12, 12), cfg)) is False  # Saturday
+    assert has_kindergarten(make_ctx(dt.date(2026, 12, 25), cfg)) is False  # holiday Friday
+
+    sat_weather = " ".join(s.text for s in weather(make_ctx(dt.date(2026, 12, 12), cfg, fake_weather(temp=1.0, t_max=1.0)), {}))
+    assert "снеговика" in sat_weather and "садик" not in sat_weather
+
+    holiday_greeting = " ".join(s.text for s in greeting(make_ctx(dt.date(2026, 12, 25), cfg), {}))
+    assert "садик" not in holiday_greeting
+
+    sat_word = " ".join(s.text for s in polish_word(make_ctx(dt.date(2026, 12, 12), cfg), {}))
+    assert "садик" not in sat_word
 
 
 # --- episode ----------------------------------------------------------------

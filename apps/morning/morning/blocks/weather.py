@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from morning.blocks import block
+from morning.blocks.schedule import has_kindergarten
 from morning.core import Context, Segment
 from yoto_common.ru_text import temperature_words
 
@@ -33,7 +34,8 @@ def describe(code: int) -> str:
     return ""
 
 
-def clothes(temp: float, code: int, rain_prob: float, t_max: float) -> list[str]:
+def clothes(temp: float, code: int, rain_prob: float, t_max: float,
+            kindergarten: bool = True) -> list[str]:
     tips: list[str] = []
     if temp <= -5:
         tips.append("Очень холодно! Надень тёплый комбинезон, шапку, шарф и варежки.")
@@ -51,8 +53,10 @@ def clothes(temp: float, code: int, rain_prob: float, t_max: float) -> list[str]
     if code in SNOW:
         if temp > 1:
             tips.append("Может быть мокрый снег — лучше надеть непромокаемые сапоги.")
-        else:
+        elif kindergarten:
             tips.append("Может, после садика получится слепить снеговика!")
+        else:
+            tips.append("Можно пойти гулять и слепить снеговика!")
     elif code in RAIN or rain_prob >= 50:
         tips.append("Возьми резиновые сапоги и дождевик.")
     return tips
@@ -96,6 +100,9 @@ def weather(ctx: Context, opts: dict) -> list[Segment]:
         text += " " + desc
 
     segs = [Segment(text, pause=0.4)]
-    segs.append(Segment(" ".join(clothes(temp, code_day, rain_prob, t_max)), pause=0.9))
+    segs.append(Segment(
+        " ".join(clothes(temp, code_day, rain_prob, t_max, kindergarten=has_kindergarten(ctx))),
+        pause=0.9,
+    ))
     ctx.extra["weather"] = {"temp": temp, "t_max": t_max, "code": code_day, "rain_prob": rain_prob}
     return segs

@@ -12,7 +12,7 @@ today, what's coming up, one useful Polish word, a riddle and a song.
 | ID | Scenario | Expected |
 |---|---|---|
 | S1 | Weekday morning, NAS up | Full episode: greeting, weather, kindergarten + activities, countdown, Polish word, riddle, goodbye, song |
-| S2 | Weekend | "Ура, выходной!", no kindergarten, free-day line if nothing planned |
+| S2 | Weekend | "Ура, выходной!", no kindergarten mentions anywhere (weather, polish word, schedule) |
 | S3 | Holiday / special date | One-off items from `schedule.dates`; countdown says "Завтра…" / "Сегодня…!" |
 | S4 | NAS was off overnight / first start | Tap plays the short fallback immediately; fresh episode is ready within a minute |
 | S5 | Internet down | Episode without the weather block; everything else plays |
@@ -23,7 +23,7 @@ today, what's coming up, one useful Polish word, a riddle and a song.
 | ID | Block | Requirement | Acceptance criteria |
 |---|---|---|---|
 | FR-1 | `greeting` | Greet by name, say weekday and date in words; Monday/Friday/weekend remarks; Polish "Dzień dobry, {name_pl}!" | "Сегодня пятница, одиннадцатое декабря." — date as ordinal neuter + month genitive |
-| FR-2 | `weather` | Open-Meteo current + daily max for configured location; plain description; clothing advice by temperature; rain/snow advice | Temperatures spelled out with correct plural ("плюс три градуса"); API error -> block omitted |
+| FR-2 | `weather` | Open-Meteo current + daily max for configured location; plain description; clothing advice by temperature; rain/snow advice (kindergarten-aware) | Temperatures spelled out with correct plural ("плюс три градуса"); snow tip doesn't mention kindergarten on weekends/holidays; API error -> block omitted |
 | FR-3 | `schedule` | Weekly items + one-off dates (`list` adds, `{replace: true}` replaces); sorted by time; time in child-friendly words; who / what to bring / note | "В четыре часа дня — логопед, Анна Сергеевна. Не забудь взять тетрадку…" ; empty day -> "свободный день" line |
 | FR-4 | `countdown` | Yearly (`MM-DD`) or one-off (`YYYY-MM-DD`) events within `window_days`; max 2 | "До Нового года остался двадцать один день." / "Завтра …!" / custom `today_text` |
 | FR-5 | `polish_word` | One word/phrase per day from `data/polish_words.yaml`: Polish -> Russian meaning -> Polish again -> example sentence | Polish segments use the Polish voice; same word all day; cycles through list |

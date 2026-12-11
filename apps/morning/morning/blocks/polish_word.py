@@ -5,6 +5,7 @@ from __future__ import annotations
 import yaml
 
 from morning.blocks import block
+from morning.blocks.schedule import has_kindergarten
 from morning.core import Context, Segment
 
 
@@ -27,8 +28,10 @@ def polish_word(ctx: Context, opts: dict) -> list[Segment]:
         Segment(w["pl"], lang="pl", pause=0.7),
     ]
     if w.get("example_pl"):
+        lead = (ctx.pick(["Например, можно сказать:", "Попробуй сказать в садике:"])
+                if has_kindergarten(ctx) else "Например, можно сказать:")
         segs += [
-            Segment(ctx.pick(["Например, можно сказать:", "Попробуй сказать в садике:"]), pause=0.4),
+            Segment(lead, pause=0.4),
             Segment(w["example_pl"], lang="pl", pause=0.5),
             Segment(f"Это значит: {w['example_ru']}", pause=0.9),
         ]

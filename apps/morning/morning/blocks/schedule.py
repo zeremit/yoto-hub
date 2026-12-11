@@ -39,6 +39,18 @@ def items_for_today(ctx: Context, opts: dict) -> list[dict]:
     return sorted(items, key=lambda i: str(i.get("time", "00:00")))
 
 
+def has_kindergarten(ctx: Context) -> bool:
+    """True if today includes kindergarten (from schedule if configured, else Mon–Fri)."""
+    cfg = ctx.config.get("schedule") or {}
+    if not cfg.get("weekly") and not cfg.get("dates"):
+        return ctx.today.weekday() < 5
+    for item in items_for_today(ctx, {}):
+        title = str(item.get("title", "")).lower()
+        if ("садик" in title or "przedszkole" in title) and "нет" not in title:
+            return True
+    return False
+
+
 @block("schedule")
 def schedule(ctx: Context, opts: dict) -> list[Segment]:
     items = items_for_today(ctx, opts)
