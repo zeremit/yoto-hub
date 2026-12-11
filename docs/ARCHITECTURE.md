@@ -26,7 +26,7 @@ flowchart LR
   scope `user:content:manage offline_access`. Tokens stored in `.yoto_tokens.json` (git-ignored).
 - Future (remote app): device control & events over MQTT (AWS IoT) with scope `family:devices:control`.
 
-## Shared library `libs/yoto_common`
+## Shared library `libs/` (package `yoto_common`)
 | Module | Responsibility |
 |---|---|
 | `tts/` | `TTSProvider` base with on-disk cache keyed by (provider, voice, lang, text, settings). Built-ins: `piper` (local, default), `google`. Custom: `"module:Class"` (ADR 0005) |
@@ -51,5 +51,5 @@ NAS:    docker compose pull && docker compose up -d      (deploy/docker-compose.
 - Root `docker-compose.yml` builds locally (development).
 
 ## Testing
-`make test` runs `pytest` over `libs/yoto_common/tests` and `apps/*/tests` (see `pytest.ini`).
+`make test` runs `pytest` over `libs/tests` and `apps/*/tests` (see `pytest.ini`).
 Tests never hit the network: HTTP is mocked with `httpx.MockTransport`, TTS with a fake provider.

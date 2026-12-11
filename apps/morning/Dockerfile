@@ -10,8 +10,8 @@ WORKDIR /srv
 COPY apps/morning/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY libs/yoto_common /tmp/yoto_common
-RUN pip install --no-cache-dir "/tmp/yoto_common[piper]" && rm -rf /tmp/yoto_common
+COPY libs /tmp/libs
+RUN pip install --no-cache-dir "/tmp/libs[piper]" && rm -rf /tmp/libs
 
 COPY apps/morning/morning ./morning
 

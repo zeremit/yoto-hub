@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "libs" / "yoto_common" / "src"))
+sys.path.insert(0, str(ROOT / "libs"))
 
 from yoto_common.yoto import YotoAuth, create_or_update_content, streaming_playlist  # noqa: E402
 

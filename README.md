@@ -18,7 +18,7 @@ MYO card -> Yoto Player -> https://yoto.<domain>/morning/<SECRET>/episode.mp3
 ## Repository layout
 ```
 apps/<name>/          one app = one container (own AGENTS.md, docs/, tests)
-libs/yoto_common/     shared: TTS providers, audio rendering, Russian text, Yoto API client
+libs/                 shared code (pyproject.toml, tests/) — package yoto_common: TTS, audio, Russian text, Yoto API
 gateway/              Caddy image: /<app>/* -> <app>:8080
 deploy/               production docker-compose.yml + .env.example for the NAS
 .github/workflows/    CI: tests -> build & push images to ghcr.io (private)

@@ -15,7 +15,7 @@ Start with `docs/VISION.md` and `docs/ARCHITECTURE.md`.
 |---|---|
 | `docs/` | Hub-level specs: vision, shared architecture, roadmap of apps, ADRs |
 | `apps/<name>/` | One app = one container. Own `AGENTS.md`, `docs/`, `Dockerfile`, tests |
-| `libs/yoto_common/` | Shared code: TTS providers, audio rendering, Russian text, Yoto API client |
+| `libs/` | Shared code: one installable project (`pyproject.toml`, `tests/`); package `yoto_common/` = TTS providers, audio rendering, Russian text, Yoto API client |
 | `tools/` | CLI helpers run on a laptop (e.g. `yoto_card.py`) |
 | `gateway/` | Caddy image: path routing `/<app>/*` -> `<app>:8080` |
 | `deploy/` | Production compose + `.env.example` for the NAS (pre-built images) |
@@ -38,7 +38,7 @@ app-only concerns go to `apps/<name>/docs/`.
 - **Language:** Python 3.12 in containers (code must stay 3.9-compatible for local dev on macOS).
 - **English** for code, comments, docs, commit messages. User-facing phrases (what the child
   hears) are Russian/Polish and live in config/data files or block templates.
-- Apps never import each other. Shared code goes to `libs/yoto_common` (with tests there).
+- Apps never import each other. Shared code goes to `libs/yoto_common` (tests in `libs/tests`).
 - `libs/yoto_common/yoto/` must stay **standard-library only** (tools run on bare `python3`).
 - Secrets only via `.env` (never committed). Stream URLs contain a secret token.
 - Stream endpoints must respond immediately — **never render audio on request**
