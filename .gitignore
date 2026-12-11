@@ -2,7 +2,7 @@
 .env
 .yoto_tokens.json
 apps/*/config.yaml
-data/
+/data/
 
 # python
 .venv/
