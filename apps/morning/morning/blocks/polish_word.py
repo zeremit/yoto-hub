@@ -28,8 +28,12 @@ def polish_word(ctx: Context, opts: dict) -> list[Segment]:
         Segment(w["pl"], lang="pl", pause=0.7),
     ]
     if w.get("example_pl"):
-        lead = (ctx.pick(["Например, можно сказать:", "Попробуй сказать в садике:"])
-                if has_kindergarten(ctx) else "Например, можно сказать:")
+        if w.get("prompt"):
+            lead = w["prompt"]
+        elif w.get("kindergarten") and has_kindergarten(ctx):
+            lead = ctx.pick(["Например, можно сказать:", "Попробуй сказать в садике:"])
+        else:
+            lead = "Например, можно сказать:"
         segs += [
             Segment(lead, pause=0.4),
             Segment(w["example_pl"], lang="pl", pause=0.5),

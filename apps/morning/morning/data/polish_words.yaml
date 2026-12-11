@@ -1,5 +1,9 @@
-# Польское слово дня: практичные слова для садика и друзей.
-# Можно дополнять: pl, ru, example_pl, example_ru.
+# Polish word of the day: practical words for a 6-year-old in Poland.
+# Fields:
+#   pl, ru                — word/phrase and translation
+#   example_pl, example_ru
+#   kindergarten: true    — (optional) OK to suggest "Попробуй сказать в садике:" on school days
+#   prompt: "..."         — (optional) custom lead-in instead of "Например, можно сказать:"
 - pl: przedszkole
   ru: детский садик
   example_pl: Idę do przedszkola.
@@ -8,10 +12,12 @@
   ru: воспитательница
   example_pl: Proszę pani, mam pytanie.
   example_ru: Извините, у меня вопрос.
+  kindergarten: true
 - pl: kolega
   ru: друг, приятель
   example_pl: To jest mój kolega.
   example_ru: Это мой друг.
+  kindergarten: true
 - pl: koleżanka
   ru: подружка
   example_pl: Moja koleżanka ma na imię Zosia.
@@ -20,22 +26,27 @@
   ru: спасибо
   example_pl: Dziękuję bardzo!
   example_ru: Большое спасибо!
+  kindergarten: true
 - pl: proszę
   ru: пожалуйста
   example_pl: Poproszę wodę.
   example_ru: Дайте, пожалуйста, воды.
+  kindergarten: true
 - pl: przepraszam
   ru: извини
   example_pl: Przepraszam, to niechcący.
   example_ru: Извини, я нечаянно.
+  kindergarten: true
 - pl: zabawa
   ru: игра
   example_pl: Chodź do zabawy!
   example_ru: Иди играть с нами!
+  kindergarten: true
 - pl: razem
   ru: вместе
   example_pl: Pobawimy się razem?
   example_ru: Поиграем вместе?
+  kindergarten: true
 - pl: plac zabaw
   ru: детская площадка
   example_pl: Idziemy na plac zabaw.
@@ -56,26 +67,32 @@
   ru: вкусно
   example_pl: To jest pyszne!
   example_ru: Это очень вкусно!
+  kindergarten: true
 - pl: woda
   ru: вода
   example_pl: Czy mogę prosić o wodę?
   example_ru: Можно мне воды?
+  kindergarten: true
 - pl: toaleta
   ru: туалет
   example_pl: Czy mogę iść do toalety?
   example_ru: Можно мне в туалет?
+  prompt: "Если понадобится, можно спросить:"
 - pl: kredki
   ru: цветные карандаши
   example_pl: Narysuję kredkami słońce.
   example_ru: Я нарисую карандашами солнце.
+  kindergarten: true
 - pl: nożyczki
   ru: ножницы
   example_pl: Potrzebuję nożyczek.
   example_ru: Мне нужны ножницы.
+  kindergarten: true
 - pl: klej
   ru: клей
   example_pl: Gdzie jest klej?
   example_ru: Где клей?
+  kindergarten: true
 - pl: kurtka
   ru: куртка
   example_pl: Zakładam kurtkę.
@@ -104,6 +121,7 @@
   ru: холодно
   example_pl: Jest mi zimno.
   example_ru: Мне холодно.
+  prompt: "Если замёрзнешь, можно сказать:"
 - pl: ciepło
   ru: тепло
   example_pl: Dzisiaj jest ciepło.
@@ -112,42 +130,50 @@
   ru: мяч
   example_pl: Zagrajmy w piłkę!
   example_ru: Давай играть в мяч!
+  kindergarten: true
 - pl: pomóc
   ru: помочь
   example_pl: Czy możesz mi pomóc?
   example_ru: Можешь мне помочь?
+  prompt: "Если понадобится помощь, можно спросить:"
 - pl: moja kolej
   ru: моя очередь
   example_pl: Teraz moja kolej!
   example_ru: Теперь моя очередь!
+  kindergarten: true
 - pl: wesoły
   ru: весёлый
   example_pl: Jestem wesoły.
   example_ru: Мне весело.
-- pl: smutny
-  ru: грустный
-  example_pl: Jestem smutny.
-  example_ru: Мне грустно.
-- pl: zmęczony
-  ru: уставший
-  example_pl: Jestem zmęczony.
-  example_ru: Я устал.
+- pl: lubię
+  ru: я люблю
+  example_pl: Bardzo lubię rysować!
+  example_ru: Я очень люблю рисовать!
+  kindergarten: true
+- pl: świetnie
+  ru: отлично
+  example_pl: To jest świetny pomysł!
+  example_ru: Это отличная идея!
+  kindergarten: true
 - pl: głodny
   ru: голодный
   example_pl: Jestem głodny.
   example_ru: Я голодный.
-- pl: boli mnie
-  ru: у меня болит
-  example_pl: Boli mnie brzuch.
-  example_ru: У меня болит живот.
+  prompt: "Если захочется есть, можно сказать:"
+- pl: uśmiech
+  ru: улыбка
+  example_pl: Dzień zaczyna się od uśmiechu!
+  example_ru: День начинается с улыбки!
 - pl: dzień dobry
-  ru: здравствуйте
-  example_pl: Dzień dobry, proszę pani!
-  example_ru: Здравствуйте!
+  ru: здравствуйте, добрый день
+  example_pl: Dzień dobry, miło Cię widzieć!
+  example_ru: Добрый день, рад тебя видеть!
+  kindergarten: true
 - pl: do widzenia
   ru: до свидания
   example_pl: Do widzenia, do jutra!
   example_ru: До свидания, до завтра!
+  kindergarten: true
 - pl: choinka
   ru: ёлка
   example_pl: Ubieramy choinkę.

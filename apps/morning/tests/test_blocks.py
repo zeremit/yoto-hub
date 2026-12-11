@@ -142,6 +142,17 @@ def test_no_kindergarten_on_weekend_or_holiday():
     assert "садик" not in sat_word
 
 
+def test_polish_words_have_appropriate_prompts():
+    from pathlib import Path
+    import yaml
+
+    words = yaml.safe_load((Path(__file__).resolve().parents[1] / "morning/data/polish_words.yaml").read_text("utf-8"))
+    for w in words:
+        assert "болит" not in w["ru"]
+        if w.get("kindergarten"):
+            assert not w.get("prompt")
+
+
 # --- episode ----------------------------------------------------------------
 def test_build_segments_is_deterministic_per_day(tmp_path):
     config = {**SCHEDULE, **NY, "child": {"name": "Тима", "name_pl": "Tymek"},
