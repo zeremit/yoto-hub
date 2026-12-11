@@ -1,0 +1,144 @@
+from __future__ import annotations
+
+import datetime as dt
+import random
+from zoneinfo import ZoneInfo
+
+import httpx
+import pytest
+
+from morning.blocks.countdown import countdown, next_occurrence
+from morning.blocks.schedule import items_for_today, schedule
+from morning.blocks.weather import clothes, weather
+from morning.core import Context
+from morning.episode import build_segments, fallback_segments
+
+TZ = ZoneInfo("Europe/Warsaw")
+
+
+def make_ctx(day: dt.date, config: dict, http: httpx.Client | None = None) -> Context:
+    now = dt.datetime.combine(day, dt.time(7, 30), tzinfo=TZ)
+    return Context(today=day, now=now, config=config, rng=random.Random(day.toordinal()),
+                   http=http or httpx.Client())
+
+
+SCHEDULE = {
+    "schedule": {
+        "weekly": {
+            "tuesday": [
+                {"time": "16:00", "title": "логопед", "who": "Анна", "bring": "тетрадку"},
+                {"time": "08:30", "title": "садик"},
+            ],
+        },
+        "dates": {
+            "2026-12-15": [{"title": "в гости к бабушке"}],
+            "2026-12-22": {"replace": True, "items": [{"title": "садика нет"}]},
+        },
+    }
+}
+
+
+# --- schedule ---------------------------------------------------------------
+def test_schedule_weekly_sorted_plus_one_off():
+    items = items_for_today(make_ctx(dt.date(2026, 12, 15), SCHEDULE), {})  # Tuesday
+    assert [i["title"] for i in items] == ["в гости к бабушке", "садик", "логопед"]
+
+
+def test_schedule_replace():
+    items = items_for_today(make_ctx(dt.date(2026, 12, 22), SCHEDULE), {})  # Tuesday, replaced
+    assert [i["title"] for i in items] == ["садика нет"]
+
+
+def test_schedule_text():
+    segs = schedule(make_ctx(dt.date(2026, 12, 8), SCHEDULE), {})  # plain Tuesday
+    text = " ".join(s.text for s in segs)
+    assert "В восемь тридцать — садик." in text
+    assert "В четыре часа дня — логопед, Анна. Не забудь взять тетрадку." in text
+
+
+def test_schedule_empty_day():
+    segs = schedule(make_ctx(dt.date(2026, 12, 13), SCHEDULE), {})  # Sunday
+    assert len(segs) == 1
+    assert "свободный" in segs[0].text or "игр" in segs[0].text
+    assert schedule(make_ctx(dt.date(2026, 12, 13), SCHEDULE), {"say_when_empty": False}) == []
+
+
+# --- countdown --------------------------------------------------------------
+NY = {"countdown": {"window_days": 30, "events": [
+    {"name": "Новый год", "name_gen": "Нового года", "date": "01-01"},
+]}}
+
+
+@pytest.mark.parametrize("day,expected", [
+    (dt.date(2026, 12, 11), "До Нового года остался двадцать один день."),
+    (dt.date(2026, 12, 14), "До Нового года осталось восемнадцать дней."),
+    (dt.date(2026, 12, 31), "Завтра Новый год!"),
+    (dt.date(2027, 1, 1), "Сегодня Новый год! Ура!"),
+])
+def test_countdown_phrases(day, expected):
+    segs = countdown(make_ctx(day, NY), {})
+    assert segs[0].text == expected
+
+
+def test_countdown_outside_window():
+    assert countdown(make_ctx(dt.date(2026, 11, 1), NY), {}) == []
+
+
+def test_next_occurrence_wraps_year_and_one_off():
+    assert next_occurrence("01-01", dt.date(2026, 12, 11)) == dt.date(2027, 1, 1)
+    assert next_occurrence("2026-12-01", dt.date(2026, 12, 11)) is None
+
+
+# --- weather ----------------------------------------------------------------
+def fake_weather(temp=-6.0, t_max=-2.0, code=71, prob=10):
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "api.open-meteo.com"
+        return httpx.Response(200, json={
+            "current": {"temperature_2m": temp, "weather_code": code},
+            "daily": {"temperature_2m_max": [t_max], "weather_code": [code],
+                      "precipitation_probability_max": [prob]},
+        })
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_weather_block_with_mocked_api():
+    ctx = make_ctx(dt.date(2026, 12, 11), {}, fake_weather())
+    text = " ".join(s.text for s in weather(ctx, {}))
+    assert "минус шесть градусов" in text
+    assert "минус два градуса" in text
+    assert "комбинезон" in text
+    assert "снеговика" in text
+
+
+def test_weather_block_survives_api_error():
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500)))
+    assert weather(make_ctx(dt.date(2026, 12, 11), {}, client), {}) == []
+
+
+def test_clothes_rain_vs_wet_snow():
+    assert any("дождевик" in t for t in clothes(10, 61, 80, 12))
+    tips = clothes(3, 71, 80, 5)
+    assert any("мокрый снег" in t for t in tips) and not any("дождевик" in t for t in tips)
+
+
+# --- episode ----------------------------------------------------------------
+def test_build_segments_is_deterministic_per_day(tmp_path):
+    config = {**SCHEDULE, **NY, "child": {"name": "Тима", "name_pl": "Tymek"},
+              "blocks": ["greeting", "schedule", "countdown", "polish_word", "riddle", "goodbye"]}
+    now = dt.datetime(2026, 12, 15, 7, 30, tzinfo=TZ)
+    a = [s.text for s in build_segments(config, now)]
+    b = [s.text for s in build_segments(config, now.replace(hour=9))]
+    assert a == b
+    assert any("Dzień dobry, Tymek!" == t for t in a)
+    assert "Тима" in a[0]
+
+
+def test_failing_block_is_skipped():
+    config = {"blocks": ["greeting", "no_such_block", "goodbye"], "child": {"name": "Тима"}}
+    segs = build_segments(config, dt.datetime(2026, 12, 15, 7, 30, tzinfo=TZ))
+    assert segs and "Тима" in segs[0].text
+
+
+def test_fallback_uses_name_or_custom_text():
+    assert "Тима" in fallback_segments({"child": {"name": "Тима"}})[0].text
+    assert fallback_segments({"fallback": {"text": "X"}})[0].text == "X"

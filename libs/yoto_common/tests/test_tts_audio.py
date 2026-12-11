@@ -1,0 +1,73 @@
+import wave
+from pathlib import Path
+
+import pytest
+
+from yoto_common.audio import Segment, segments_to_text, silence
+from yoto_common.tts import BUILTIN, TTSProvider, create_provider
+from yoto_common.tts.piper import voice_url
+
+
+class CountingTTS(TTSProvider):
+    """Test provider: writes 0.1 s of silence and counts calls."""
+
+    name = "counting"
+    calls = 0
+
+    def _synthesize(self, text, lang, out_path):
+        CountingTTS.calls += 1
+        with wave.open(str(out_path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            wf.writeframes(b"\x00\x00" * 2205)
+
+
+def test_builtin_registry_points_to_importable_classes():
+    assert set(BUILTIN) == {"piper", "google"}
+    gp = create_provider({"provider": "google", "google": {"api_key": "x"}}, Path("/tmp/yh-test"))
+    assert gp.name == "google"
+    assert gp.voice_id("pl") == "pl-PL-Wavenet-A"
+
+
+def test_custom_provider_by_dotted_path(tmp_path):
+    p = create_provider({"provider": f"{__name__}:CountingTTS", "options": {"x": 1}}, tmp_path)
+    assert isinstance(p, CountingTTS)
+    assert p.options == {"x": 1}
+
+
+def test_cache_reuses_files(tmp_path):
+    p = CountingTTS({}, tmp_path)
+    CountingTTS.calls = 0
+    a = p.synthesize("привет", "ru")
+    b = p.synthesize("привет", "ru")
+    c = p.synthesize("привет", "pl")
+    assert a == b and a != c
+    assert CountingTTS.calls == 2
+    assert a.exists()
+
+
+def test_cache_key_depends_on_voice_settings(tmp_path):
+    a = CountingTTS({"voices": {"ru": "v1"}}, tmp_path).cache_key("x", "ru")
+    b = CountingTTS({"voices": {"ru": "v2"}}, tmp_path).cache_key("x", "ru")
+    assert a != b
+
+
+@pytest.mark.parametrize("voice,url_tail", [
+    ("ru_RU-irina-medium", "ru/ru_RU/irina/medium/ru_RU-irina-medium"),
+    ("pl_PL-mc_speech-medium", "pl/pl_PL/mc_speech/medium/pl_PL-mc_speech-medium"),
+])
+def test_piper_voice_url(voice, url_tail):
+    assert voice_url(voice).endswith(url_tail)
+
+
+def test_silence_is_cached_and_correct_length(tmp_path):
+    p = silence(tmp_path, 0.5)
+    assert silence(tmp_path, 0.5) == p
+    with wave.open(str(p)) as wf:
+        assert wf.getnframes() == 22050
+
+
+def test_segments_to_text():
+    segs = [Segment("Привет"), Segment("Cześć", lang="pl"), Segment(audio_file=Path("/m/song.mp3"))]
+    assert segments_to_text(segs) == "[ru] Привет\n[pl] Cześć\n[music: song.mp3]"

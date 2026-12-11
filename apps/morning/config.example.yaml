@@ -1,0 +1,121 @@
+# Morning app configuration. Re-read on every render: no restart needed after edits.
+# Values (names, phrases, schedule) are in Russian/Polish — that is what the child hears.
+
+child:
+  name: Тима          # how to address the child in Russian
+  name_pl: Tymek      # ...and in Polish
+
+timezone: Europe/Warsaw
+location:
+  name_prepositional: Варшаве   # used as "погода в Варшаве"
+  latitude: 52.2297
+  longitude: 21.0122
+
+# --- When to render (episode is pre-rendered, never on request) -----------
+render:
+  daily_at: "05:30"             # full render, fills the TTS cache
+  window:                       # frequent refreshes for fresh weather
+    start: "06:00"
+    end: "10:00"
+    every_minutes: 20
+  outside_window_minutes: 0     # 0 = outside the window only on new day / config change
+  stale_behavior: fallback      # fallback | yesterday — what to serve if today's episode isn't ready
+
+fallback:
+  text: "Доброе утро, Тима! Выпуск ещё готовится. Приложи карточку через минутку!"
+
+# --- Text-to-speech (pluggable) -------------------------------------------
+tts:
+  provider: piper               # piper (local) | google | "my_module:MyTTS"
+  piper:
+    voices:                     # samples: https://rhasspy.github.io/piper-samples/
+      ru: ru_RU-irina-medium    # also: ru_RU-denis-medium, ru_RU-dmitri-medium, ru_RU-ruslan-medium
+      pl: pl_PL-gosia-medium    # also: pl_PL-darkman-medium, pl_PL-mc_speech-medium
+    length_scale: 1.1           # >1 = slower (better for a 6-year-old)
+  google:
+    api_key: ${GOOGLE_TTS_API_KEY}
+    voices:
+      ru: ru-RU-Wavenet-A
+      pl: pl-PL-Wavenet-A
+    speaking_rate: 0.95
+
+audio:
+  bitrate: 128k
+
+# --- Blocks, in playback order ---------------------------------------------
+# Remove or reorder freely. Options: `- type: riddle` + parameters.
+blocks:
+  - greeting
+  - weather
+  - schedule
+  - countdown
+  - polish_word
+  - type: riddle
+    think_seconds: 4
+  - type: goodbye
+    extra: "Мама и папа тебя очень любят!"
+  - type: music
+    enabled: true
+
+# --- Schedule ---------------------------------------------------------------
+# weekly: recurring items per weekday; dates: one-off additions (list) or
+# full replacement ({replace: true, items: [...]}).
+# Fields: time (HH:MM, optional), title, who, bring, note.
+schedule:
+  weekly:
+    monday:
+      - time: "08:30"
+        title: садик
+    tuesday:
+      - time: "08:30"
+        title: садик
+      - time: "16:00"
+        title: логопед
+        who: Анна Сергеевна
+        bring: тетрадку с заданиями
+        note: "Давай разомнём язычок: ла-ла-ла, ло-ло-ло!"
+    wednesday:
+      - time: "08:30"
+        title: садик
+      - time: "17:00"
+        title: бассейн
+        bring: шапочку и очки
+    thursday:
+      - time: "08:30"
+        title: садик
+      - time: "16:00"
+        title: логопед
+        who: Анна Сергеевна
+        bring: тетрадку с заданиями
+    friday:
+      - time: "08:30"
+        title: садик
+  dates:
+    "2026-12-24":
+      - title: едем в гости к бабушке
+    "2026-12-31":
+      replace: true
+      items:
+        - title: садика нет, готовимся к Новому году
+
+# --- Countdowns -------------------------------------------------------------
+countdown:
+  window_days: 30               # mention only if N days or fewer remain
+  events:
+    - name: Новый год           # nominative: "Завтра Новый год!"
+      name_gen: Нового года     # genitive:   "До Нового года осталось ..."
+      date: "01-01"             # MM-DD (yearly) or YYYY-MM-DD (once)
+    - name: день рождения мамы
+      name_gen: дня рождения мамы
+      date: "03-14"
+    - name: твой день рождения
+      name_gen: твоего дня рождения
+      date: "06-01"
+      today_text: "Сегодня твой день рождения! С днём рождения, Тима!"
+
+# --- Music ------------------------------------------------------------------
+music:
+  dir: /music                   # NAS folder mounted into the container
+  max_seconds: 180              # trim long tracks (with fade-out)
+  volume: 0.8
+  announce: true

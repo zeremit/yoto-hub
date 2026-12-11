@@ -1,0 +1,54 @@
+# AGENTS.md — yoto-hub
+
+Rules for AI agents (and humans) working in this repository.
+App folders have their own `AGENTS.md` with additional, app-specific rules.
+
+## What this is
+A monorepo of small self-hosted apps for a **Yoto Player** (kids' audio player).
+Apps run as Docker containers on a Synology NAS behind a Caddy gateway; the
+player streams audio from them via Yoto "Make Your Own" cards with `stream` tracks.
+Start with `docs/VISION.md` and `docs/ARCHITECTURE.md`.
+
+## Where things live
+| Path | Purpose |
+|---|---|
+| `docs/` | Hub-level specs: vision, shared architecture, roadmap of apps, ADRs |
+| `apps/<name>/` | One app = one container. Own `AGENTS.md`, `docs/`, `Dockerfile`, tests |
+| `libs/yoto_common/` | Shared code: TTS providers, audio rendering, Russian text, Yoto API client |
+| `tools/` | CLI helpers run on a laptop (e.g. `yoto_card.py`) |
+| `gateway/Caddyfile` | Path routing: `/<app>/*` -> `<app>:8080` |
+
+**Docs live next to the code they describe.** Cross-app concerns go to `docs/`;
+app-only concerns go to `apps/<name>/docs/`.
+
+## Workflow (spec-first)
+1. New idea -> add to the relevant `ROADMAP.md` (hub for new apps, app for features).
+2. Before implementing: update `SPEC.md` (requirements + acceptance criteria).
+3. If you chose between alternatives -> write a short ADR in `decisions/`
+   (`NNNN-title.md`: Context / Decision / Consequences). Never rewrite accepted ADRs;
+   supersede them with a new one.
+4. Implement + tests.
+5. Update `ARCHITECTURE.md`, `README.md`, `config.example.yaml`, and the ROADMAP status.
+6. Run `make test` — it must pass before you call the task done.
+
+## Conventions
+- **Language:** Python 3.12 in containers (code must stay 3.9-compatible for local dev on macOS).
+- **English** for code, comments, docs, commit messages. User-facing phrases (what the child
+  hears) are Russian/Polish and live in config/data files or block templates.
+- Apps never import each other. Shared code goes to `libs/yoto_common` (with tests there).
+- `libs/yoto_common/yoto/` must stay **standard-library only** (tools run on bare `python3`).
+- Secrets only via `.env` (never committed). Stream URLs contain a secret token.
+- Stream endpoints must respond immediately — **never render audio on request**
+  (the player times out). Pre-render in the background.
+- New app checklist: `apps/<name>/` with `AGENTS.md`, `docs/SPEC.md`, `Dockerfile`, tests;
+  route in `gateway/Caddyfile`; service in `docker-compose.yml`; paths in `pytest.ini`;
+  entry in `docs/VISION.md` app list.
+
+## Commands
+```
+make venv     # create .venv
+make test     # all tests
+make text     # print today's morning transcript (DATE=YYYY-MM-DD)
+make dev      # run morning app locally (SECRET_TOKEN=... make dev)
+make up       # docker compose up -d --build
+```

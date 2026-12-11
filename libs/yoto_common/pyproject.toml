@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yoto-common"
+version = "0.1.0"
+description = "Shared building blocks for yoto-hub apps: TTS providers, audio rendering, Russian text helpers, Yoto API client."
+requires-python = ">=3.9"
+dependencies = [
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+piper = ["piper-tts==1.3.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,88 @@
+import datetime as dt
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from morning.scheduler import RenderCfg, RenderMeta, choose_file, next_render_at, render_due
+
+TZ = ZoneInfo("Europe/Warsaw")
+CFG = RenderCfg()  # 05:30 daily, window 06:00-10:00 every 20 min
+DAY = dt.date(2026, 12, 15)
+
+
+def at(hhmm: str, day: dt.date = DAY) -> dt.datetime:
+    h, m = map(int, hhmm.split(":"))
+    return dt.datetime.combine(day, dt.time(h, m), tzinfo=TZ)
+
+
+def meta(hhmm: str, day: dt.date = DAY, mtime: float = 100.0) -> RenderMeta:
+    return RenderMeta(rendered_at=at(hhmm, day).isoformat(), render_seconds=1.0, config_mtime=mtime)
+
+
+def test_config_parsing():
+    cfg = RenderCfg.from_config({"render": {"daily_at": "05:00", "window": {"start": "06:30", "every_minutes": 15},
+                                            "stale_behavior": "yesterday"}})
+    assert cfg.daily_at == dt.time(5, 0)
+    assert cfg.window_start == dt.time(6, 30)
+    assert cfg.window_end == dt.time(10, 0)  # default kept
+    assert cfg.every_minutes == 15
+    assert cfg.stale_behavior == "yesterday"
+
+
+@pytest.mark.parametrize("now,last,mtime,exists,expected", [
+    ("07:00", None, 100, True, "missing"),
+    ("07:00", "06:50", 100, False, "missing"),
+    ("00:01", ("23:50", -1), 100, True, "new_day"),
+    ("03:00", "02:00", 200, True, "config"),
+    ("05:30", "00:01", 100, True, "daily"),
+    ("05:29", "00:01", 100, True, None),
+    ("06:00", "05:30", 100, True, "window"),
+    ("06:10", "06:00", 100, True, None),
+    ("06:20", "06:00", 100, True, "window"),
+    ("09:59", "09:39", 100, True, "window"),
+    ("09:59", "09:40", 100, True, None),
+    ("10:00", "09:50", 100, True, None),
+    ("14:00", "09:50", 100, True, None),
+])
+def test_render_due(now, last, mtime, exists, expected):
+    if isinstance(last, tuple):
+        last_meta = meta(last[0], DAY + dt.timedelta(days=last[1]))
+    else:
+        last_meta = meta(last) if last else None
+    assert render_due(at(now), last_meta, mtime, CFG, exists) == expected
+
+
+def test_outside_window_interval():
+    cfg = RenderCfg(outside_window_minutes=60)
+    assert render_due(at("14:00"), meta("12:59"), 100, cfg) == "interval"
+    assert render_due(at("14:00"), meta("13:30"), 100, cfg) is None
+
+
+@pytest.mark.parametrize("now,last,expected", [
+    ("03:00", "00:01", "05:30"),
+    ("05:45", "05:30", "06:00"),
+    ("07:05", "07:00", "07:20"),
+    ("09:55", "09:40", "00:00+1"),
+    ("12:00", "09:40", "00:00+1"),
+])
+def test_next_render_at(now, last, expected):
+    hhmm, _, plus = expected.partition("+")
+    day = DAY + dt.timedelta(days=int(plus or 0))
+    assert next_render_at(at(now), meta(last), CFG) == at(hhmm, day)
+
+
+def test_choose_file():
+    fresh, stale = meta("06:00"), meta("06:00", DAY - dt.timedelta(days=1))
+    assert choose_file(DAY, fresh, CFG, True, True) == "episode"
+    assert choose_file(DAY, stale, CFG, True, True) == "fallback"
+    assert choose_file(DAY, None, CFG, False, True) == "fallback"
+    assert choose_file(DAY, None, CFG, False, False) is None
+    assert choose_file(DAY, stale, CFG, True, False) == "episode"  # better than nothing
+    assert choose_file(DAY, stale, RenderCfg(stale_behavior="yesterday"), True, True) == "episode"
+
+
+def test_meta_roundtrip(tmp_path):
+    m = meta("06:00")
+    m.save(tmp_path / "meta.json")
+    assert RenderMeta.load(tmp_path / "meta.json") == m
+    assert RenderMeta.load(tmp_path / "missing.json") is None

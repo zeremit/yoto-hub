@@ -1,0 +1,27 @@
+# yoto-hub: gateway + apps. Run from the repo root: docker compose up -d --build
+services:
+  gateway:
+    image: caddy:2-alpine
+    container_name: yoto-gateway
+    restart: unless-stopped
+    ports:
+      - "8085:80"                 # Synology reverse proxy (HTTPS) -> localhost:8085
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - morning
+
+  morning:
+    build:
+      context: .
+      dockerfile: apps/morning/Dockerfile
+    container_name: yoto-morning
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Warsaw
+      - SECRET_TOKEN=${MORNING_SECRET_TOKEN:?set MORNING_SECRET_TOKEN in .env}
+      - GOOGLE_TTS_API_KEY=${GOOGLE_TTS_API_KEY:-}
+    volumes:
+      - ./apps/morning/config.yaml:/config/config.yaml:ro
+      - ./data/morning:/data
+      - ${MORNING_MUSIC_DIR:-./data/music}:/music:ro

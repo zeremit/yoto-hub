@@ -1,0 +1,51 @@
+"""Google Cloud Text-to-Speech via REST + API key.
+
+tts:
+  provider: google
+  google:
+    api_key: ${GOOGLE_TTS_API_KEY}
+    voices:
+      ru: ru-RU-Wavenet-A      # https://cloud.google.com/text-to-speech/docs/voices
+      pl: pl-PL-Wavenet-A
+    speaking_rate: 0.95
+"""
+
+from __future__ import annotations
+
+import base64
+from pathlib import Path
+
+import httpx
+
+from yoto_common.tts import TTSProvider
+
+DEFAULT_VOICES = {"ru": "ru-RU-Wavenet-A", "pl": "pl-PL-Wavenet-A"}
+URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
+
+
+class GoogleTTS(TTSProvider):
+    name = "google"
+
+    def voice_id(self, lang: str) -> str:
+        return {**DEFAULT_VOICES, **(self.options.get("voices") or {})}[lang]
+
+    def cache_salt(self) -> str:
+        return str(self.options.get("speaking_rate", ""))
+
+    def _synthesize(self, text: str, lang: str, out_path: Path) -> None:
+        api_key = self.options.get("api_key")
+        if not api_key:
+            raise RuntimeError("tts.google.api_key is not set")
+        voice = self.voice_id(lang)
+        body = {
+            "input": {"text": text},
+            "voice": {"languageCode": "-".join(voice.split("-")[:2]), "name": voice},
+            "audioConfig": {
+                "audioEncoding": "LINEAR16",
+                "sampleRateHertz": 24000,
+                "speakingRate": float(self.options.get("speaking_rate", 1.0)),
+            },
+        }
+        r = httpx.post(URL, params={"key": api_key}, json=body, timeout=30)
+        r.raise_for_status()
+        out_path.write_bytes(base64.b64decode(r.json()["audioContent"]))  # WAV incl. header
