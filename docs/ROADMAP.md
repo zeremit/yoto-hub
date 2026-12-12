@@ -12,7 +12,8 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 
 ## Next
 - [ ] **remote** — parents' remote control (candidate for Go, see ADR 0000):
-  volume/night-light schedules, "bedtime" rules, listening stats, low-battery alerts.
+  volume/night-light schedules, "bedtime" rules, listening stats, low-battery alerts,
+  plus current day state view (weather + remaining activities from `morning`).
   Yoto REST + MQTT.
 - [ ] Auto-play the morning episode at a set time without a card (Yoto API / MQTT command).
 

@@ -21,6 +21,9 @@
   - generalise `polish_word` into a configurable `word_of_the_day` block per language;
   - derive `tts.warm_up(langs)` from config instead of hardcoded `["ru", "pl"]`;
   - allow configured `lang` tags in `LLMWriter` validation + add `en` voice defaults for Piper/Google.
+- [ ] **Current day state (`/{token}/state` & daytime mode):**
+  - expose JSON/UI state for parents & Home Assistant: current weather/clothing tips and today's schedule split into completed vs remaining activities;
+  - optionally adapt audio greeting & schedule to the time of day (e.g. only mention remaining activities if card is tapped in the afternoon, with extended refresh window).
 - [ ] Calendar source for one-off events (iCal URL: Google / Synology / iCloud)
 - [ ] Auto-play at wake-up time without a card (Yoto MQTT command) — may live in `remote`
 - [ ] Custom 16×16 card icon
