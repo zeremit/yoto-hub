@@ -4,7 +4,7 @@ llm:
   provider: gemini
   gemini:
     api_key: ${GEMINI_API_KEY}
-    model: gemini-2.5-flash
+    model: gemini-3.8-flash
     temperature: 0.9
     timeout: 30
 """
@@ -18,7 +18,7 @@ import httpx
 from yoto_common.llm import LLMProvider
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 
 
 class GeminiLLM(LLMProvider):

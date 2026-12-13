@@ -61,7 +61,7 @@ def test_llm_writer_rewrites_and_caches(tmp_path):
     cfg = {
         "child": {"name": "Тима", "age": 6},
         "writer": {"provider": "llm", "llm": {"cache": True}},
-        "llm": {"provider": "gemini", "gemini": {"api_key": "k", "model": "gemini-2.5-flash"}},
+        "llm": {"provider": "gemini", "gemini": {"api_key": "k", "model": "gemini-3.8-flash"}},
     }
     ctx = make_ctx(dt.date(2026, 12, 12), cfg, _gemini_responder(wrapped, calls))
     w = create_writer(cfg)
@@ -143,8 +143,8 @@ def test_config_env_default_used_when_env_is_empty(tmp_path, monkeypatch):
     from morning.config import load_config
 
     p = tmp_path / "c.yaml"
-    p.write_text("model: ${GEMINI_MODEL:-gemini-2.5-flash}\n", encoding="utf-8")
+    p.write_text("model: ${GEMINI_MODEL:-gemini-3.8-flash}\n", encoding="utf-8")
     monkeypatch.setenv("GEMINI_MODEL", "")
-    assert load_config(p)["model"] == "gemini-2.5-flash"
+    assert load_config(p)["model"] == "gemini-3.8-flash"
     monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-pro")
     assert load_config(p)["model"] == "gemini-2.5-pro"

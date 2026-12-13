@@ -86,4 +86,4 @@ def test_empty_model_falls_back_to_default():
     client = httpx.Client(transport=httpx.MockTransport(handler))
     llm = create_llm({"provider": "gemini", "gemini": {"api_key": "k", "model": ""}}, http=client)
     assert llm.generate("s", "p") == "ok"
-    assert "/models/gemini-2.5-flash:generateContent" in seen["url"]
+    assert "/models/gemini-3.8-flash:generateContent" in seen["url"]
