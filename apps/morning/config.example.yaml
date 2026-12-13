@@ -56,9 +56,9 @@ tts:
     length_scale: 1.1           # >1 = slower (better for a 6-year-old)
   google:
     api_key: ${GOOGLE_TTS_API_KEY}
-    voices:
-      ru: ru-RU-Wavenet-A
-      pl: pl-PL-Wavenet-A
+    voices:                     # https://cloud.google.com/text-to-speech/docs/voices
+      ru: ru-RU-Wavenet-A       # female: A, C, E | male: B, D
+      pl: pl-PL-Wavenet-F       # female: F | male: G (A–D were retired by Google)
     speaking_rate: 0.95
 
 audio:

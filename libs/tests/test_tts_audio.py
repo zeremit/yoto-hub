@@ -27,7 +27,7 @@ def test_builtin_registry_points_to_importable_classes():
     assert set(BUILTIN) == {"piper", "google"}
     gp = create_provider({"provider": "google", "google": {"api_key": "x"}}, Path("/tmp/yh-test"))
     assert gp.name == "google"
-    assert gp.voice_id("pl") == "pl-PL-Wavenet-A"
+    assert gp.voice_id("pl") == "pl-PL-Wavenet-F"
 
 
 def test_custom_provider_by_dotted_path(tmp_path):

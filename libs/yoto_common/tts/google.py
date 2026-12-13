@@ -6,7 +6,7 @@ tts:
     api_key: ${GOOGLE_TTS_API_KEY}
     voices:
       ru: ru-RU-Wavenet-A      # https://cloud.google.com/text-to-speech/docs/voices
-      pl: pl-PL-Wavenet-A
+      pl: pl-PL-Wavenet-F
     speaking_rate: 0.95
 """
 
@@ -19,7 +19,7 @@ import httpx
 
 from yoto_common.tts import TTSProvider
 
-DEFAULT_VOICES = {"ru": "ru-RU-Wavenet-A", "pl": "pl-PL-Wavenet-A"}
+DEFAULT_VOICES = {"ru": "ru-RU-Wavenet-A", "pl": "pl-PL-Wavenet-F"}
 URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 
 
