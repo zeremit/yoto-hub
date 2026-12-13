@@ -5,8 +5,9 @@ llm:
   gemini:
     api_key: ${GEMINI_API_KEY}
     model: gemini-3.8-flash
+    thinking_level: low
     temperature: 0.9
-    timeout: 30
+    timeout: 90
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ class GeminiLLM(LLMProvider):
             raise RuntimeError("llm.gemini.api_key is not set")
         model = self.options.get("model") or DEFAULT_MODEL
         gen_cfg: dict[str, Any] = {"temperature": float(self.options.get("temperature", 0.9))}
+        if self.options.get("thinking_level"):
+            gen_cfg["thinkingConfig"] = {"thinkingLevel": str(self.options["thinking_level"])}
         if json_mode:
             gen_cfg["responseMimeType"] = "application/json"
         body: dict[str, Any] = {
@@ -40,7 +43,7 @@ class GeminiLLM(LLMProvider):
             body["systemInstruction"] = {"parts": [{"text": system}]}
 
         url = f"{BASE_URL}/models/{model}:generateContent"
-        timeout = float(self.options.get("timeout", 30))
+        timeout = float(self.options.get("timeout", 90))
         headers = {"x-goog-api-key": api_key}
         if self.http is not None:
             r = self.http.post(url, headers=headers, json=body, timeout=timeout)

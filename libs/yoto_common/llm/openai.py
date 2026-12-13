@@ -7,7 +7,7 @@ llm:
     base_url: https://api.openai.com/v1
     model: gpt-4o-mini
     temperature: 0.9
-    timeout: 30
+    timeout: 90
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class OpenAILLM(LLMProvider):
 
         url = f"{base_url}/chat/completions"
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-        timeout = float(self.options.get("timeout", 30))
+        timeout = float(self.options.get("timeout", 90))
         if self.http is not None:
             r = self.http.post(url, headers=headers, json=body, timeout=timeout)
         else:

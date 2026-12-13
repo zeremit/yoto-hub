@@ -33,12 +33,15 @@ def test_gemini_request_and_response():
         })
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    llm = create_llm({"provider": "gemini", "gemini": {"api_key": "gkey", "model": "gemini-test"}}, http=client)
+    llm = create_llm({"provider": "gemini", "gemini": {
+        "api_key": "gkey", "model": "gemini-test", "thinking_level": "low",
+    }}, http=client)
     out = llm.generate("be kind", "hi", json_mode=True)
     assert out == '{"ok": true}'
     assert seen["url"].endswith("/models/gemini-test:generateContent")
     assert seen["key"] == "gkey"
     assert seen["body"]["generationConfig"]["responseMimeType"] == "application/json"
+    assert seen["body"]["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}
     assert seen["body"]["systemInstruction"]["parts"][0]["text"] == "be kind"
 
 
