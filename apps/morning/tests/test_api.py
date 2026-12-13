@@ -71,6 +71,17 @@ def test_health(env):
     write_episode(r)
     h = client.get("/health").json()
     assert h["fresh"] is True and h["render_seconds"] == 1.0 and h["next_render"]
+    assert h["daypart"] in {"morning", "day", "evening", "night"}
+
+
+def test_state_endpoint(env):
+    client, _ = env
+    assert client.get("/wrong/state").status_code == 404
+    resp = client.get(f"/{TOKEN}/state")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["daypart"] in {"morning", "day", "evening", "night"}
+    assert "schedule" in body and "completed" in body["schedule"] and "remaining" in body["schedule"]
 
 
 def test_short_token_refuses_to_start(tmp_path):

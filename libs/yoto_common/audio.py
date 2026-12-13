@@ -25,6 +25,7 @@ class Segment:
     audio_file: Optional[Path] = None  # play this file instead of TTS
     max_seconds: Optional[float] = None  # trim audio_file (with a fade-out)
     volume: float = 1.0
+    block: str = ""  # optional origin block name (e.g. "weather")
 
 
 def segments_to_text(segments: list[Segment]) -> str:

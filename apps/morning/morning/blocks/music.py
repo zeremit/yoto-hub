@@ -13,6 +13,8 @@ AUDIO_EXT = {".mp3", ".m4a", ".aac", ".ogg", ".opus", ".flac", ".wav"}
 @block("music")
 def music(ctx: Context, opts: dict) -> list[Segment]:
     cfg = {**(ctx.config.get("music") or {}), **opts}
+    if ctx.daypart == "night" and not cfg.get("play_at_night", False):
+        return []
     folder = Path(cfg.get("dir", "/music"))
     if not folder.is_dir():
         return []

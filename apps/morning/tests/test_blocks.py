@@ -18,8 +18,10 @@ from morning.episode import build_segments, fallback_segments
 TZ = ZoneInfo("Europe/Warsaw")
 
 
-def make_ctx(day: dt.date, config: dict, http: httpx.Client | None = None) -> Context:
-    now = dt.datetime.combine(day, dt.time(7, 30), tzinfo=TZ)
+def make_ctx(day: dt.date, config: dict, http: httpx.Client | None = None,
+             hhmm: str = "07:30") -> Context:
+    h, m = map(int, hhmm.split(":"))
+    now = dt.datetime.combine(day, dt.time(h, m), tzinfo=TZ)
     return Context(today=day, now=now, config=config, rng=random.Random(day.toordinal()),
                    http=http or httpx.Client())
 
@@ -65,6 +67,21 @@ def test_schedule_empty_day():
     assert schedule(make_ctx(dt.date(2026, 12, 13), SCHEDULE), {"say_when_empty": False}) == []
 
 
+def test_schedule_filters_passed_events_and_shows_tomorrow_at_night():
+    tue = dt.date(2026, 12, 8)  # 08:30 садик, 16:00 логопед
+    midday = " ".join(s.text for s in schedule(make_ctx(tue, SCHEDULE, hhmm="13:00"), {}))
+    assert "садик" not in midday and "логопед" in midday
+
+    after = " ".join(s.text for s in schedule(make_ctx(tue, SCHEDULE, hhmm="18:00"), {}))
+    assert "закончились" in after or "позади" in after
+
+    # Monday night -> tomorrow (Tuesday) plan
+    mon = dt.date(2026, 12, 7)
+    night = " ".join(s.text for s in schedule(make_ctx(mon, SCHEDULE, hhmm="20:30"), {}))
+    assert "Завтра вторник" in night
+    assert "садик" in night and "Приготовь с вечера тетрадку" in night
+
+
 # --- countdown --------------------------------------------------------------
 NY = {"countdown": {"window_days": 30, "events": [
     {"name": "Новый год", "name_gen": "Нового года", "date": "01-01"},
@@ -92,13 +109,16 @@ def test_next_occurrence_wraps_year_and_one_off():
 
 
 # --- weather ----------------------------------------------------------------
-def fake_weather(temp=-6.0, t_max=-2.0, code=71, prob=10):
+def fake_weather(temp=-6.0, t_max=-2.0, code=71, prob=10,
+                 tomorrow_min=-10.0, tomorrow_max=-3.0, tomorrow_code=0):
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.host == "api.open-meteo.com"
         return httpx.Response(200, json={
             "current": {"temperature_2m": temp, "weather_code": code},
-            "daily": {"temperature_2m_max": [t_max], "weather_code": [code],
-                      "precipitation_probability_max": [prob]},
+            "daily": {"temperature_2m_max": [t_max, tomorrow_max],
+                      "temperature_2m_min": [temp, tomorrow_min],
+                      "weather_code": [code, tomorrow_code],
+                      "precipitation_probability_max": [prob, 0]},
         })
     return httpx.Client(transport=httpx.MockTransport(handler))
 
@@ -154,12 +174,39 @@ def test_polish_words_have_appropriate_prompts():
 
 
 # --- episode ----------------------------------------------------------------
-def test_build_segments_is_deterministic_per_day(tmp_path):
+def test_weather_night_uses_tomorrow_forecast():
+    ctx = make_ctx(dt.date(2026, 12, 11), {}, fake_weather(), hhmm="20:30")
+    text = " ".join(s.text for s in weather(ctx, {}))
+    assert "завтра" in text.lower()
+    assert "минус десять градусов" in text and "минус три градуса" in text
+    assert ctx.extra["weather"]["mode"] == "forecast"
+
+
+def test_greeting_and_music_at_night(tmp_path):
+    from morning.blocks.greeting import goodbye
+    from morning.blocks.music import music
+
+    music_dir = tmp_path / "m"
+    music_dir.mkdir()
+    (music_dir / "song.mp3").write_bytes(b"MP3")
+
+    cfg = {"child": {"name": "Тима", "name_pl": "Tymek"}, "music": {"dir": str(music_dir)}}
+    night_ctx = make_ctx(dt.date(2026, 12, 14), cfg, hhmm="21:00")
+    assert "Dobry wieczór, Tymek!" in [s.text for s in greeting(night_ctx, {})]
+    assert "Dobranoc!" in [s.text for s in goodbye(night_ctx, {})]
+    assert music(night_ctx, {}) == []
+
+    day_ctx = make_ctx(dt.date(2026, 12, 14), cfg, hhmm="14:00")
+    assert "Добрый день" in greeting(day_ctx, {})[0].text
+    assert len(music(day_ctx, {})) >= 1
+
+
+def test_build_segments_is_deterministic_per_daypart(tmp_path):
     config = {**SCHEDULE, **NY, "child": {"name": "Тима", "name_pl": "Tymek"},
               "blocks": ["greeting", "schedule", "countdown", "polish_word", "riddle", "goodbye"]}
     now = dt.datetime(2026, 12, 15, 7, 30, tzinfo=TZ)
     a = [s.text for s in build_segments(config, now)]
-    b = [s.text for s in build_segments(config, now.replace(hour=9))]
+    b = [s.text for s in build_segments(config, now.replace(hour=8, minute=0))]
     assert a == b
     assert any("Dzień dobry, Tymek!" == t for t in a)
     assert "Тима" in a[0]

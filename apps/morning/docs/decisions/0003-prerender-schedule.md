@@ -1,6 +1,6 @@
 # 0003. Pre-render on a schedule; never render on request
 
-- **Status:** accepted
+- **Status:** accepted; extended by [0005](0005-daypart-digest-and-split-weather.md) (daypart & event transitions)
 - **Date:** 2026-12-11
 
 ## Context

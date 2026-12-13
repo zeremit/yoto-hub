@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 
+from morning.daypart import DaypartCfg, daypart_of, target_date_of
 from yoto_common.audio import Segment
 
 __all__ = ["Context", "Segment", "PACKAGE_DATA"]
@@ -24,10 +25,19 @@ class Context:
     today: dt.date
     now: dt.datetime
     config: dict[str, Any]
-    rng: random.Random  # seeded by date: same day -> same phrasing
+    rng: random.Random  # seeded by (date, daypart)
     http: httpx.Client
     data_dir: Path = PACKAGE_DATA
-    extra: dict[str, Any] = field(default_factory=dict)  # blocks may share data here
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def daypart(self) -> str:
+        return daypart_of(self.now, DaypartCfg.from_config(self.config))
+
+    @property
+    def target_date(self) -> dt.date:
+        """Today during morning/day/evening; tomorrow at night."""
+        return target_date_of(self.now, DaypartCfg.from_config(self.config))
 
     @property
     def child(self) -> dict[str, Any]:

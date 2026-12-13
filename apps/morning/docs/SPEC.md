@@ -1,55 +1,54 @@
-# Morning — Specification
+# Morning (Day Digest) — Specification
 
-- **Status:** MVP implemented, not yet deployed
+- **Status:** Active, deployed on Synology
 - **Owner:** parents · **Listener:** Tima, 6, Warsaw, Russian-speaking family, Polish kindergarten
 
 ## Goal
-A Yoto card "Доброе утро": when Tima taps it in the morning he hears a 1.5–3 minute
-personalised show in Russian with Polish bits — what day it is, what to wear, what's on
-today, what's coming up, one useful Polish word, a riddle and a song.
+A Yoto card "Доброе утро" that acts as a **live digest for the moment it is tapped**:
+greeting adapted to the time of day, relevant weather and clothing advice, only upcoming
+events (or tomorrow's plan after 20:00), countdowns, a Polish word of the day, a riddle,
+and a song (skipped at bedtime).
 
 ## Scenarios
 | ID | Scenario | Expected |
 |---|---|---|
-| S1 | Weekday morning, NAS up | Full episode: greeting, weather, kindergarten + activities, countdown, Polish word, riddle, goodbye, song |
-| S2 | Weekend | "Ура, выходной!", no kindergarten mentions anywhere (weather, polish word, schedule) |
-| S3 | Holiday / special date | One-off items from `schedule.dates`; countdown says "Завтра…" / "Сегодня…!" |
-| S4 | NAS was off overnight / first start | Tap plays the short fallback immediately; fresh episode is ready within a minute |
-| S5 | Internet down | Episode without the weather block; everything else plays |
-| S6 | Parent edits config | Next render (within ~30 s) reflects the change, no restart |
-| S7 | Parent wants a preview | `/{token}/episode.txt` shows the transcript; `/{token}/refresh` re-renders |
+| S1 | Morning (05:00–11:59) | "Доброе утро", today's weather, upcoming events today, Polish word, riddle, `Miłego dnia!`, song |
+| S2 | Afternoon / evening (12:00–19:59) | "Добрый день / вечер", current weather, only events whose `time > now`; if all passed -> "all done for today" |
+| S3 | Bedtime / night (20:00–04:59) | Calm greeting, tomorrow's weather forecast, tomorrow's schedule ("Завтра…"), `Dobranoc!`, no music |
+| S4 | Weekend / holiday | "Ура, выходной!" (morning/day), no kindergarten mentions anywhere |
+| S5 | NAS was off / cold start | Tap plays the short fallback immediately; fresh episode is ready within a minute |
+| S6 | Internet / LLM down | Weather omitted if API fails; LLM writer falls back to templates without breaking playback |
+| S7 | Parent edits config / previews | Changes apply within ~30 s; `episode.txt`, `refresh`, and `state` endpoints available |
 
 ## Functional requirements
-| ID | Block | Requirement | Acceptance criteria |
+| ID | Block / Feature | Requirement | Acceptance criteria |
 |---|---|---|---|
-| FR-1 | `greeting` | Greet by name, say weekday and date in words; Monday/Friday/weekend remarks; Polish "Dzień dobry, {name_pl}!" | "Сегодня пятница, одиннадцатое декабря." — date as ordinal neuter + month genitive |
-| FR-2 | `weather` | Open-Meteo current + daily max for configured location; plain description; clothing advice by temperature; rain/snow advice (kindergarten-aware) | Temperatures spelled out with correct plural ("плюс три градуса"); snow tip doesn't mention kindergarten on weekends/holidays; API error -> block omitted |
-| FR-3 | `schedule` | Weekly items + one-off dates (`list` adds, `{replace: true}` replaces); sorted by time; time in child-friendly words; who / what to bring / note | "В четыре часа дня — логопед, Анна Сергеевна. Не забудь взять тетрадку…" ; empty day -> "свободный день" line |
-| FR-4 | `countdown` | Yearly (`MM-DD`) or one-off (`YYYY-MM-DD`) events within `window_days`; max 2 | "До Нового года остался двадцать один день." / "Завтра …!" / custom `today_text` |
-| FR-5 | `polish_word` | One word/phrase per day from `data/polish_words.yaml`: Polish -> Russian meaning -> Polish again -> example sentence | Polish segments use the Polish voice; same word all day; cycles through list |
-| FR-6 | `riddle` | One riddle per day from `data/riddles_ru.yaml`, pause to think, answer | Pause = `think_seconds` (default 4) |
-| FR-7 | `goodbye` | Warm goodbye + optional `extra` line + "Miłego dnia!" | — |
-| FR-8 | `music` | Random song (per day) from the mounted music folder; optional trim with fade-out and volume | Missing/empty folder -> block omitted |
-| FR-9 | blocks | Order and options configurable via `blocks:`; unknown/failing block is skipped and logged | Episode still renders |
-| FR-10 | phrasing | Phrase variants chosen deterministically per day | Same text for re-renders within a day (except weather values) |
-| FR-11 | `writer` | Pluggable text writer (`local` default, or `llm` via `gemini`/`openai`/custom) rewrites template facts into varied daily scripts while preserving `pl` segments and music | `local` needs no keys; `llm` caches by `(date, facts)` and falls back to `local` on any API/validation error |
+| FR-1 | `daypart` | Classify `now` into `morning` (05:00), `day` (12:00), `evening` (17:00), `night` (20:00); compute `target_date` (tomorrow for 20:00–23:59, today for 00:00–04:59) | `20:30` -> `night`, tomorrow; `01:00` -> `night`, today |
+| FR-2 | `greeting` / `goodbye` | Adapt RU & PL greetings/goodbyes to `daypart`; weekday/weekend remarks on daytime modes | `evening` -> `Miłego wieczoru!`; `night` -> `Dobranoc!` |
+| FR-3 | `weather` | Open-Meteo `forecast_days: 2`; today's current/max in `morning`/`day`/`evening`, tomorrow's min/max in `night`; clothing & snow/rain tips (`has_kindergarten`) | Temperatures in words; snow tip skips kindergarten on weekends/holidays/day/evening |
+| FR-4 | `schedule` | In `morning`/`day`/`evening`, show only items with `time > now.time()` (plus untimed items); in `night`, show `target_date` (tomorrow) items; handle "no items" vs "all done for today" | At 18:05, 18:00 chess is omitted; at 20:10, tomorrow's plan is read |
+| FR-5 | `countdown` | Yearly (`MM-DD`) or one-off (`YYYY-MM-DD`) events within `window_days`; max 2 | "До Рождества осталось одиннадцать дней." / "Завтра …!" / custom `today_text` |
+| FR-6 | `polish_word` | One practical word per day from `data/polish_words.yaml` with context-appropriate prompt (`kindergarten` / `prompt`) | `lang="pl"` segments; never suggests complaints as kindergarten tasks |
+| FR-7 | `riddle` | One riddle per day from `data/riddles_ru.yaml`, pause to think, answer | Pause = `think_seconds` (default 4) |
+| FR-8 | `music` | Random song from mounted folder; **skipped during `night`** unless `play_at_night: true` | Missing folder or `night` -> `[]` |
+| FR-9 | blocks | Configurable order via `blocks:`; failing block skipped and logged | Episode still renders |
+| FR-10 | phrasing | Phrase variants chosen deterministically per `(date, daypart)` | Consistent within the same daypart |
+| FR-11 | `writer` | Pluggable text writer (`local` default, or `llm`). `llm` rewrites `main` and `weather` separately, each cached on disk and falling back to templates on error | Weather change does not re-call LLM for `main` |
 
-## Rendering & serving (see ADR 0003)
+## Rendering & serving (see ADR 0003 & 0005)
 | ID | Requirement |
 |---|---|
-| R-1 | Full render daily at `render.daily_at` (default 05:30) |
-| R-2 | Re-render every `window.every_minutes` (20) inside `window` (06:00–10:00) |
-| R-3 | Render on new day, config change, or missing episode |
-| R-4 | Serving never renders. Stale or missing episode -> serve `fallback.mp3` and trigger a background render. `stale_behavior: yesterday` serves the old episode instead |
-| R-5 | Nothing ready at all (very first start) -> `503` + `Retry-After: 60` |
-| R-6 | Render state persisted in `data/out/meta.json`; survives restarts |
+| R-1 | Re-render on: missing file, new day, config edit, daypart change, remaining-schedule change (an event just passed), or weather check interval |
+| R-2 | Weather check interval: configurable inside morning window (default 20 min, 06:00–10:00) and daytime interval (default 60 min, 10:00–22:00) |
+| R-3 | Serving (`episode.mp3`) never renders; stale/missing -> `fallback.mp3` + background kick |
+| R-4 | Render state persisted in `data/out/meta.json` (includes `daypart` and `schedule_key`) |
 
 ## Non-functional requirements
 | ID | Requirement |
 |---|---|
 | NFR-1 | Time to first byte of `episode.mp3` ≤ 300 ms on the NAS (target < 50 ms) |
 | NFR-2 | Episode length 1.5–3 min (without song) |
-| NFR-3 | Works without any cloud keys (Piper local TTS, Open-Meteo keyless) |
+| NFR-3 | Works without cloud keys (`local` writer + `piper` TTS, Open-Meteo keyless) |
 | NFR-4 | URL contains a secret token (≥ 16 chars); wrong token -> 404 |
 | NFR-5 | `Cache-Control: no-store`; HTTP Range supported |
 | NFR-6 | Config changes apply without restart |
@@ -59,11 +58,6 @@ today, what's coming up, one useful Polish word, a riddle and a song.
 |---|---|---|
 | GET/HEAD | `/{token}/episode.mp3` | Stream for the Yoto card |
 | GET | `/{token}/episode.txt` | Transcript of the current episode |
+| GET | `/{token}/state` | Current JSON state: `daypart`, `target_date`, `weather`, `schedule` (`completed`/`remaining`/`tomorrow`) |
 | GET | `/{token}/refresh` | Re-render now (waits), returns transcript |
-| GET | `/health` | Render status: `fresh`, `rendered_at`, `render_seconds`, `next_render`, … |
-
-## Non-goals (v1)
-- Running a local LLM on the DS718+ CPU (too slow; cloud/LAN API is supported via `writer`).
-- Calendar integration (planned, see ROADMAP).
-- Evening card (separate app).
-- Per-request personalisation.
+| GET | `/health` | Render status: `fresh`, `daypart`, `rendered_at`, `render_seconds`, `next_render`, … |

@@ -6,7 +6,7 @@ import pytest
 from morning.scheduler import RenderCfg, RenderMeta, choose_file, next_render_at, render_due
 
 TZ = ZoneInfo("Europe/Warsaw")
-CFG = RenderCfg()  # 05:30 daily, window 06:00-10:00 every 20 min
+CFG = RenderCfg()  # 05:30 daily, window 06:00-10:00 every 20 min, daytime 10:00-22:00 every 60 min
 DAY = dt.date(2026, 12, 15)
 
 
@@ -15,17 +15,26 @@ def at(hhmm: str, day: dt.date = DAY) -> dt.datetime:
     return dt.datetime.combine(day, dt.time(h, m), tzinfo=TZ)
 
 
-def meta(hhmm: str, day: dt.date = DAY, mtime: float = 100.0) -> RenderMeta:
-    return RenderMeta(rendered_at=at(hhmm, day).isoformat(), render_seconds=1.0, config_mtime=mtime)
+def meta(hhmm: str, day: dt.date = DAY, mtime: float = 100.0,
+         daypart: str = "", schedule_key: str = "") -> RenderMeta:
+    return RenderMeta(rendered_at=at(hhmm, day).isoformat(), render_seconds=1.0,
+                      config_mtime=mtime, daypart=daypart, schedule_key=schedule_key)
 
 
 def test_config_parsing():
-    cfg = RenderCfg.from_config({"render": {"daily_at": "05:00", "window": {"start": "06:30", "every_minutes": 15},
-                                            "stale_behavior": "yesterday"}})
+    cfg = RenderCfg.from_config({"render": {
+        "daily_at": "05:00",
+        "window": {"start": "06:30", "every_minutes": 15},
+        "outside_window_minutes": 45,
+        "daytime_end": "21:30",
+        "stale_behavior": "yesterday",
+    }})
     assert cfg.daily_at == dt.time(5, 0)
     assert cfg.window_start == dt.time(6, 30)
-    assert cfg.window_end == dt.time(10, 0)  # default kept
+    assert cfg.window_end == dt.time(10, 0)
     assert cfg.every_minutes == 15
+    assert cfg.outside_window_minutes == 45
+    assert cfg.daytime_end == dt.time(21, 30)
     assert cfg.stale_behavior == "yesterday"
 
 
@@ -42,7 +51,9 @@ def test_config_parsing():
     ("09:59", "09:39", 100, True, "window"),
     ("09:59", "09:40", 100, True, None),
     ("10:00", "09:50", 100, True, None),
-    ("14:00", "09:50", 100, True, None),
+    ("14:00", "13:30", 100, True, None),
+    ("14:00", "12:59", 100, True, "interval"),
+    ("22:00", "20:05", 100, True, None),  # past daytime_end
 ])
 def test_render_due(now, last, mtime, exists, expected):
     if isinstance(last, tuple):
@@ -52,23 +63,30 @@ def test_render_due(now, last, mtime, exists, expected):
     assert render_due(at(now), last_meta, mtime, CFG, exists) == expected
 
 
-def test_outside_window_interval():
-    cfg = RenderCfg(outside_window_minutes=60)
-    assert render_due(at("14:00"), meta("12:59"), 100, cfg) == "interval"
-    assert render_due(at("14:00"), meta("13:30"), 100, cfg) is None
+def test_render_due_on_daypart_and_schedule_change():
+    m = meta("08:00", daypart="morning", schedule_key="k1")
+    assert render_due(at("08:10"), m, 100, CFG, daypart="morning", schedule_key="k1") is None
+    assert render_due(at("08:31"), m, 100, CFG, daypart="morning", schedule_key="k2") == "schedule"
+    assert render_due(at("12:01"), m, 100, CFG, daypart="day", schedule_key="k2") == "daypart"
 
 
 @pytest.mark.parametrize("now,last,expected", [
-    ("03:00", "00:01", "05:30"),
+    ("03:00", "00:01", "05:00"),
     ("05:45", "05:30", "06:00"),
     ("07:05", "07:00", "07:20"),
-    ("09:55", "09:40", "00:00+1"),
-    ("12:00", "09:40", "00:00+1"),
+    ("09:55", "09:40", "10:40"),
+    ("11:30", "11:10", "12:00"),  # daypart boundary beats 12:10 interval
+    ("20:10", "20:00", "21:00"),
+    ("22:10", "22:00", "00:00+1"),
 ])
 def test_next_render_at(now, last, expected):
     hhmm, _, plus = expected.partition("+")
     day = DAY + dt.timedelta(days=int(plus or 0))
     assert next_render_at(at(now), meta(last), CFG) == at(hhmm, day)
+
+
+def test_next_render_at_respects_next_event():
+    assert next_render_at(at("17:45"), meta("17:30"), CFG, next_event=at("18:00")) == at("18:00")
 
 
 def test_choose_file():
@@ -77,12 +95,16 @@ def test_choose_file():
     assert choose_file(DAY, stale, CFG, True, True) == "fallback"
     assert choose_file(DAY, None, CFG, False, True) == "fallback"
     assert choose_file(DAY, None, CFG, False, False) is None
-    assert choose_file(DAY, stale, CFG, True, False) == "episode"  # better than nothing
+    assert choose_file(DAY, stale, CFG, True, False) == "episode"
     assert choose_file(DAY, stale, RenderCfg(stale_behavior="yesterday"), True, True) == "episode"
 
 
-def test_meta_roundtrip(tmp_path):
-    m = meta("06:00")
+def test_meta_roundtrip_and_backward_compat(tmp_path):
+    m = meta("06:00", daypart="morning", schedule_key="abc")
     m.save(tmp_path / "meta.json")
     assert RenderMeta.load(tmp_path / "meta.json") == m
+    # Old meta.json without daypart/schedule_key loads cleanly
+    (tmp_path / "old.json").write_text('{"rendered_at":"2026-12-15T06:00:00+01:00","render_seconds":1.0,"config_mtime":1.0,"extra_field":1}')
+    loaded = RenderMeta.load(tmp_path / "old.json")
+    assert loaded is not None and loaded.daypart == ""
     assert RenderMeta.load(tmp_path / "missing.json") is None

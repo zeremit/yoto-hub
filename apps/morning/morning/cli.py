@@ -1,8 +1,8 @@
 """CLI for local testing without the server.
 
-  python -m morning.cli --config config.example.yaml --text                  # print today's episode
-  python -m morning.cli --config config.example.yaml --text --date 2026-12-15
-  python -m morning.cli --config config.example.yaml --out /tmp/episode.mp3   # render audio
+  python -m morning.cli --config config.example.yaml --text
+  python -m morning.cli --config config.example.yaml --text --date 2026-12-14 --time 20:30
+  python -m morning.cli --config config.example.yaml --out /tmp/episode.mp3
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import logging
 from pathlib import Path
 
 from morning.config import load_config
+from morning.daypart import parse_hhmm
 from morning.episode import build_segments, tz_of
 from yoto_common.audio import render_mp3, segments_to_text
 from yoto_common.tts import create_provider
@@ -21,7 +22,8 @@ from yoto_common.tts import create_provider
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--config", default="config.yaml")
-    p.add_argument("--date", help="Pretend today is YYYY-MM-DD (07:30)")
+    p.add_argument("--date", help="Pretend date is YYYY-MM-DD")
+    p.add_argument("--time", help="Pretend local time is HH:MM")
     p.add_argument("--text", action="store_true", help="Print the episode transcript")
     p.add_argument("--out", help="Render MP3 to this path")
     p.add_argument("--work-dir", default="../../data/morning", help="TTS cache & voices")
@@ -33,7 +35,12 @@ def main() -> None:
     now = dt.datetime.now(tz_of(config))
     if args.date:
         d = dt.date.fromisoformat(args.date)
-        now = now.replace(year=d.year, month=d.month, day=d.day, hour=7, minute=30)
+        now = now.replace(year=d.year, month=d.month, day=d.day)
+    if args.time:
+        t = parse_hhmm(args.time)
+        now = now.replace(hour=t.hour, minute=t.minute, second=0, microsecond=0)
+    elif args.date:
+        now = now.replace(hour=7, minute=30, second=0, microsecond=0)
 
     work = Path(args.work_dir)
     segments = build_segments(config, now, work_dir=work)

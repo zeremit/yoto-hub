@@ -1,6 +1,6 @@
 # 0004. Pluggable text writer with automatic fallback to local templates
 
-- **Status:** accepted (amends [0001](0001-templates-no-llm.md))
+- **Status:** accepted (amends [0001](0001-templates-no-llm.md)); extended by [0005](0005-daypart-digest-and-split-weather.md) (split weather rewriting)
 - **Date:** 2026-12-12
 
 ## Context

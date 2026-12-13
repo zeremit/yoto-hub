@@ -58,6 +58,11 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Tru
             raise HTTPException(status_code=503, detail="Not ready yet")
         return PlainTextResponse(renderer.transcript.read_text(encoding="utf-8"), headers=NO_CACHE)
 
+    @app.get("/{token}/state")
+    def state(token: str) -> dict:
+        check(token)
+        return renderer.state()
+
     @app.get("/{token}/refresh", response_class=PlainTextResponse)
     def refresh(token: str):
         """Manual re-render for parents (waits for the render to finish)."""

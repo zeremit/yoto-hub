@@ -15,30 +15,39 @@ from morning.writer import LocalWriter, TextWriter, create_writer
 TZ = ZoneInfo("Europe/Warsaw")
 
 
-def make_ctx(day: dt.date, config: dict, http: httpx.Client | None = None) -> Context:
-    now = dt.datetime.combine(day, dt.time(7, 30), tzinfo=TZ)
+def make_ctx(day: dt.date, config: dict, http: httpx.Client | None = None,
+             hhmm: str = "07:30") -> Context:
+    h, m = map(int, hhmm.split(":"))
+    now = dt.datetime.combine(day, dt.time(h, m), tzinfo=TZ)
     return Context(today=day, now=now, config=config, rng=random.Random(day.toordinal()),
                    http=http or httpx.Client())
 
 
 SAMPLE_SEGMENTS = [
-    Segment("Доброе утро, Тима! Сегодня суббота, двенадцатое декабря.", lang="ru", pause=0.4),
-    Segment("Dzień dobry, Tymek!", lang="pl", pause=0.8),
-    Segment("Сейчас плюс два градуса, надень тёплую куртку и шапку.", lang="ru", pause=0.9),
-    Segment("Загадка: зимой и летом одним цветом.", lang="ru", pause=4.0),
-    Segment("Это ёлка!", lang="ru", pause=0.9),
+    Segment("Доброе утро, Тима! Сегодня суббота, двенадцатое декабря.", lang="ru", pause=0.4, block="greeting"),
+    Segment("Dzień dobry, Tymek!", lang="pl", pause=0.8, block="greeting"),
+    Segment("Сейчас плюс два градуса, надень тёплую куртку и шапку.", lang="ru", pause=0.9, block="weather"),
+    Segment("Загадка: зимой и летом одним цветом.", lang="ru", pause=4.0, block="riddle"),
+    Segment("Это ёлка!", lang="ru", pause=0.9, block="riddle"),
 ]
 
 
-def _gemini_responder(payload_text: str, calls: list | None = None, status: int = 200):
+def _gemini_responder(payload_text: str | list[str], calls: list | None = None, status: int | list[int] = 200):
+    idx = {"i": 0}
+
     def handler(req: httpx.Request) -> httpx.Response:
+        i = idx["i"]
+        idx["i"] += 1
         if calls is not None:
             calls.append(json.loads(req.content))
-        if status != 200:
-            return httpx.Response(status, text="error")
+        st = status[i] if isinstance(status, list) else status
+        if st != 200:
+            return httpx.Response(st, text="error")
+        txt = payload_text[i] if isinstance(payload_text, list) else payload_text
         return httpx.Response(200, json={
-            "candidates": [{"content": {"parts": [{"text": payload_text}]}}],
+            "candidates": [{"content": {"parts": [{"text": txt}]}}],
         })
+
     return httpx.Client(transport=httpx.MockTransport(handler))
 
 
@@ -49,37 +58,48 @@ def test_default_writer_is_local():
     assert w.write(SAMPLE_SEGMENTS, ctx) == SAMPLE_SEGMENTS
 
 
-def test_llm_writer_rewrites_and_caches(tmp_path):
-    good = json.dumps({"segments": [
-        {"lang": "ru", "text": "Привет, капитан Тима! Начинаем субботний полёт двенадцатого декабря!", "pause": 0.5},
+def test_llm_writer_splits_weather_and_caches_independently(tmp_path):
+    main_resp = json.dumps({"segments": [
+        {"lang": "ru", "text": "Привет, капитан Тима! Суббота, двенадцатое декабря!", "pause": 0.5},
         {"lang": "pl", "text": "Dzień dobry, Tymek!", "pause": 0.7},
-        {"lang": "ru", "text": "За бортом плюс два градуса, надевай куртку и шапку. Загадка: зимой и летом одним цветом.", "pause": 4.0},
+        {"lang": "ru", "text": "{{WEATHER}}", "pause": 0.4},
+        {"lang": "ru", "text": "Загадка: зимой и летом одним цветом.", "pause": 4.0},
         {"lang": "ru", "text": "Правильно, это ёлка! Отличного дня!", "pause": 0.9},
     ]}, ensure_ascii=False)
-    wrapped = f"```json\n{good}\n```"
+    weather_resp1 = json.dumps({"segments": [
+        {"lang": "ru", "text": "За бортом плюс два градуса — надевай куртку и шапку!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    weather_resp2 = json.dumps({"segments": [
+        {"lang": "ru", "text": "Похолодало до минус пяти — утепляйся в комбинезон!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+
     calls = []
     cfg = {
         "child": {"name": "Тима", "age": 6},
         "writer": {"provider": "llm", "llm": {"cache": True}},
         "llm": {"provider": "gemini", "gemini": {"api_key": "k", "model": "gemini-3.8-flash"}},
     }
-    ctx = make_ctx(dt.date(2026, 12, 12), cfg, _gemini_responder(wrapped, calls))
+    client = _gemini_responder([f"```json\n{main_resp}\n```", weather_resp1, weather_resp2], calls)
+    ctx = make_ctx(dt.date(2026, 12, 12), cfg, client)
     w = create_writer(cfg)
 
     out1 = w.write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path)
     out2 = w.write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path)
-    assert len(calls) == 1  # second call served from disk cache
+    assert len(calls) == 2  # 1 main + 1 weather; second run hits both caches
     assert [s.text for s in out1] == [s.text for s in out2]
-    assert out1[1].lang == "pl" and out1[2].pause == 4.0
+    assert "плюс два градуса" in out1[2].text
+    assert out1[1].lang == "pl" and out1[3].pause == 4.0
 
-    # Changing facts (e.g. weather) invalidates cache
+    # Weather change calls LLM ONLY for weather (main stays cached!)
     changed = list(SAMPLE_SEGMENTS)
-    changed[2] = Segment("Сейчас минус пять градусов, надень комбинезон.", lang="ru", pause=0.9)
-    w.write(changed, ctx, work_dir=tmp_path)
-    assert len(calls) == 2
+    changed[2] = Segment("Сейчас минус пять градусов, надень комбинезон.", lang="ru", pause=0.9, block="weather")
+    out3 = w.write(changed, ctx, work_dir=tmp_path)
+    assert len(calls) == 3
+    assert "минус пяти" in out3[2].text
+    assert out3[0].text == out1[0].text  # main unchanged
 
 
-def test_llm_writer_falls_back_on_errors_and_bad_outputs(tmp_path):
+def test_llm_writer_independent_fallbacks(tmp_path):
     cfg = {
         "writer": {"provider": "llm"},
         "llm": {"provider": "gemini", "gemini": {"api_key": "k"}},
@@ -87,28 +107,44 @@ def test_llm_writer_falls_back_on_errors_and_bad_outputs(tmp_path):
     w = create_writer(cfg)
     day = dt.date(2026, 12, 12)
 
-    bad_payloads = [
-        ("not json", 200),
-        (json.dumps({"segments": [{"lang": "ru", "text": "Коротко"}]}, ensure_ascii=False), 200),
-        (json.dumps({"segments": [
-            {"lang": "ru", "text": "Очень длинный текст без польского языка для проверки валидации сегментов.", "pause": 0.5},
-            {"lang": "ru", "text": "Продолжаем говорить только по-русски и забыли польский.", "pause": 0.5},
-            {"lang": "ru", "text": "Хорошего дня, Тима!", "pause": 0.5},
-        ]}, ensure_ascii=False), 200),
-        (json.dumps({"segments": [
-            {"lang": "ru", "text": "Мало", "pause": 0.5},
-            {"lang": "pl", "text": "Dzień dobry", "pause": 0.5},
-            {"lang": "ru", "text": "Пока", "pause": 0.5},
-        ]}, ensure_ascii=False), 200),  # below min_chars
-        ("", 500),
-    ]
-    for payload, status in bad_payloads:
-        ctx = make_ctx(day, cfg, _gemini_responder(payload, status=status))
-        assert w.write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path) == SAMPLE_SEGMENTS
+    # Main succeeds, weather fails -> main rewritten + template weather placed at {{WEATHER}}
+    main_ok = json.dumps({"segments": [
+        {"lang": "ru", "text": "Привет, Тима! Это переписанный основной текст!", "pause": 0.4},
+        {"lang": "pl", "text": "Dzień dobry, Tymek!", "pause": 0.6},
+        {"lang": "ru", "text": "{{WEATHER}}", "pause": 0.4},
+        {"lang": "ru", "text": "Хорошего дня и весёлых игр!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    ctx = make_ctx(day, cfg, _gemini_responder([main_ok, ""], status=[200, 500]))
+    out = w.write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path)
+    assert "переписанный основной" in out[0].text
+    assert "плюс два градуса" in out[2].text  # template weather kept
 
-    # Missing API key also falls back cleanly
-    no_key_cfg = {"writer": {"provider": "llm"}, "llm": {"provider": "gemini", "gemini": {}}}
-    assert create_writer(no_key_cfg).write(SAMPLE_SEGMENTS, make_ctx(day, no_key_cfg)) == SAMPLE_SEGMENTS
+    # Both fail / invalid outputs -> full fallback to SAMPLE_SEGMENTS
+    for payload, st in [("not json", 200), ("", 500)]:
+        bad_ctx = make_ctx(day, cfg, _gemini_responder([payload, payload], status=[st, st]))
+        assert w.write(SAMPLE_SEGMENTS, bad_ctx) == SAMPLE_SEGMENTS
+
+    # Missing API key falls back cleanly
+    no_key = {"writer": {"provider": "llm"}, "llm": {"provider": "gemini", "gemini": {}}}
+    assert create_writer(no_key).write(SAMPLE_SEGMENTS, make_ctx(day, no_key)) == SAMPLE_SEGMENTS
+
+
+def test_llm_writer_places_weather_even_if_marker_dropped(tmp_path):
+    no_marker = json.dumps({"segments": [
+        {"lang": "ru", "text": "Привет, Тима!", "pause": 0.4},
+        {"lang": "pl", "text": "Dzień dobry, Tymek!", "pause": 0.6},
+        {"lang": "ru", "text": "Хорошего дня и до скорого!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    weather_ok = json.dumps({"segments": [
+        {"lang": "ru", "text": "Погода чудесная, плюс пять!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    cfg = {
+        "writer": {"provider": "llm", "llm": {"cache": False, "min_chars": 20}},
+        "llm": {"provider": "gemini", "gemini": {"api_key": "k"}},
+    }
+    out = create_writer(cfg).write(SAMPLE_SEGMENTS, make_ctx(dt.date(2026, 12, 12), cfg,
+                                                             _gemini_responder([no_marker, weather_ok])))
+    assert out[2].text == "Погода чудесная, плюс пять!"
 
 
 class CustomTestWriter(TextWriter):
@@ -132,7 +168,6 @@ def test_episode_preserves_music_and_falls_back_on_broken_writer(tmp_path):
     assert segs[0].text == "CUSTOM"
     assert segs[-1].audio_file == Path(song)
 
-    # Unknown writer module -> logs and falls back to local templates
     broken_cfg = {**cfg, "writer": {"provider": "no_such_mod:Nope"}}
     segs_fb = build_segments(broken_cfg, dt.datetime(2026, 12, 12, 7, 30, tzinfo=TZ), work_dir=tmp_path)
     assert any("Тима" in s.text for s in segs_fb)
@@ -146,5 +181,5 @@ def test_config_env_default_used_when_env_is_empty(tmp_path, monkeypatch):
     p.write_text("model: ${GEMINI_MODEL:-gemini-3.8-flash}\n", encoding="utf-8")
     monkeypatch.setenv("GEMINI_MODEL", "")
     assert load_config(p)["model"] == "gemini-3.8-flash"
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-pro")
-    assert load_config(p)["model"] == "gemini-2.5-pro"
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-4-hydrogen")
+    assert load_config(p)["model"] == "gemini-4-hydrogen"

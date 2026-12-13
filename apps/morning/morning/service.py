@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import os
 import threading
@@ -11,8 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from morning.blocks.schedule import (
+    active_schedule_key,
+    items_for_date,
+    next_event_at,
+    split_by_time,
+)
 from morning.config import load_config
-from morning.episode import build_segments, fallback_segments, tz_of
+from morning.daypart import DaypartCfg, daypart_of, target_date_of
+from morning.episode import build_episode, fallback_segments, tz_of
 from morning.scheduler import RenderCfg, RenderMeta, choose_file, next_render_at, render_due
 from yoto_common.audio import duration_seconds, render_mp3, segments_to_text
 from yoto_common.tts import TTSProvider, create_provider
@@ -45,6 +53,7 @@ class Renderer:
         self.episode = self.out_dir / "episode.mp3"
         self.transcript = self.out_dir / "episode.txt"
         self.meta_path = self.out_dir / "meta.json"
+        self.state_path = self.out_dir / "state.json"
         self.fallback = self.out_dir / "fallback.mp3"
         self.fallback_txt = self.out_dir / "fallback.txt"
         self.lock = threading.Lock()
@@ -88,7 +97,7 @@ class Renderer:
         log.info("Fallback rendered")
 
     def render(self, reason: str = "manual") -> RenderMeta:
-        """Render today's episode. Blocks if another render is running."""
+        """Render the digest for the current moment. Blocks if another render is running."""
         with self.lock:
             self.rendering = True
             try:
@@ -97,20 +106,25 @@ class Renderer:
                 config = self.config()
                 self.ensure_fallback(config)
                 now = self.now(config)
-                segments = build_segments(config, now, work_dir=self.settings.data_dir)
+                dp = daypart_of(now, DaypartCfg.from_config(config))
+                skey = active_schedule_key(config, now)
+                segments, extra = build_episode(config, now, work_dir=self.settings.data_dir)
                 bitrate = (config.get("audio") or {}).get("bitrate", "128k")
                 render_mp3(segments, self.tts(config), self.episode, self.settings.data_dir, bitrate)
                 self.transcript.write_text(segments_to_text(segments), encoding="utf-8")
+                self._save_state(extra)
                 meta = RenderMeta(
                     rendered_at=now.isoformat(timespec="seconds"),
                     render_seconds=round(time.monotonic() - started, 2),
                     config_mtime=mtime,
                     reason=reason,
                     duration_seconds=duration_seconds(self.episode),
+                    daypart=dp,
+                    schedule_key=skey,
                 )
                 meta.save(self.meta_path)
                 self.last_error = None
-                log.info("Episode rendered (%s) in %.1fs", reason, meta.render_seconds)
+                log.info("Episode rendered (%s/%s) in %.1fs", dp, reason, meta.render_seconds)
                 return meta
             except Exception as e:
                 self.last_error = f"{type(e).__name__}: {e}"
@@ -118,10 +132,21 @@ class Renderer:
             finally:
                 self.rendering = False
 
+    def _save_state(self, extra: dict[str, Any]) -> None:
+        tmp = self.state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(extra, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(self.state_path)
+
     def render_if_due(self) -> Optional[str]:
         config = self.config()
-        reason = render_due(self.now(config), self.meta(), self.config_mtime(),
-                            RenderCfg.from_config(config), self.episode.exists())
+        now = self.now(config)
+        dp = daypart_of(now, DaypartCfg.from_config(config))
+        skey = active_schedule_key(config, now)
+        reason = render_due(
+            now, self.meta(), self.config_mtime(),
+            RenderCfg.from_config(config), self.episode.exists(),
+            daypart=dp, schedule_key=skey,
+        )
         if reason and not self.lock.locked():
             self.render(reason)
         return reason
@@ -155,31 +180,73 @@ class Renderer:
 
     # --- serving ----------------------------------------------------------
     def file_to_serve(self) -> Optional[Path]:
-        """Never renders. Kicks a background render if the episode is stale."""
+        """Never renders. Kicks a background render if the episode is stale or daypart changed."""
         config = self.config()
+        now = self.now(config)
         meta = self.meta()
-        today = self.now(config).date()
-        if meta is None or meta.date != today or not self.episode.exists():
+        dp = daypart_of(now, DaypartCfg.from_config(config))
+        skey = active_schedule_key(config, now)
+        if (meta is None or meta.date != now.date() or not self.episode.exists()
+                or (meta.daypart and meta.daypart != dp)
+                or (meta.schedule_key and meta.schedule_key != skey)):
             self.kick()
-        choice = choose_file(today, meta, RenderCfg.from_config(config),
+        choice = choose_file(now.date(), meta, RenderCfg.from_config(config),
                              self.episode.exists(), self.fallback.exists())
         return {"episode": self.episode, "fallback": self.fallback}.get(choice or "")
+
+    def state(self) -> dict[str, Any]:
+        config = self.config()
+        now = self.now(config)
+        dcfg = DaypartCfg.from_config(config)
+        dp = daypart_of(now, dcfg)
+        target = target_date_of(now, dcfg)
+        today_items = items_for_date(config, now.date())
+        completed, remaining = split_by_time(today_items, now.time())
+        cached_extra: dict[str, Any] = {}
+        try:
+            cached_extra = json.loads(self.state_path.read_text("utf-8"))
+        except (FileNotFoundError, ValueError):
+            pass
+        sched = {
+            "mode": "tomorrow" if dp == "night" else "today",
+            "completed": completed,
+            "remaining": remaining,
+        }
+        if dp == "night":
+            sched["tomorrow"] = items_for_date(config, target)
+        return {
+            "now": now.isoformat(timespec="seconds"),
+            "daypart": dp,
+            "target_date": target.isoformat(),
+            "weather": cached_extra.get("weather"),
+            "schedule": sched,
+        }
 
     def health(self) -> dict[str, Any]:
         config = self.config()
         now = self.now(config)
         meta = self.meta()
         cfg = RenderCfg.from_config(config)
+        dcfg = DaypartCfg.from_config(config)
+        dp = daypart_of(now, dcfg)
+        skey = active_schedule_key(config, now)
+        nxt = next_render_at(now, meta, cfg, dcfg=dcfg, next_event=next_event_at(config, now))
+        fresh = bool(
+            meta and meta.date == now.date() and self.episode.exists()
+            and (not meta.daypart or meta.daypart == dp)
+            and (not meta.schedule_key or meta.schedule_key == skey)
+        )
         return {
             "ok": self.last_error is None,
             "rendering": self.rendering,
+            "daypart": dp,
             "rendered_at": meta.rendered_at if meta else None,
             "render_seconds": meta.render_seconds if meta else None,
             "reason": meta.reason if meta else None,
             "duration_seconds": meta.duration_seconds if meta else None,
             "age_minutes": round((now - meta.rendered_dt).total_seconds() / 60, 1) if meta else None,
-            "fresh": bool(meta and meta.date == now.date() and self.episode.exists()),
-            "next_render": next_render_at(now, meta, cfg).isoformat(timespec="minutes"),
+            "fresh": fresh,
+            "next_render": nxt.isoformat(timespec="minutes"),
             "fallback_ready": self.fallback.exists(),
             "last_error": self.last_error,
         }

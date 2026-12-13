@@ -6,6 +6,7 @@
 | `morning/main.py` | FastAPI app factory, endpoints, token check |
 | `morning/service.py` | `Renderer`: output files, render lock, background loop, `file_to_serve()`, `health()` |
 | `morning/scheduler.py` | Pure logic: `RenderCfg`, `RenderMeta`, `render_due()`, `next_render_at()`, `choose_file()` |
+| `morning/daypart.py` | Pure logic: `DaypartCfg`, `daypart_of()`, `target_date_of()`, `next_boundary_after()` |
 | `morning/episode.py` | `build_segments()` runs blocks + writer; `fallback_segments()` |
 | `morning/writer/` | Pluggable text writer (`local` default, `llm` with fallback to local; ADR 0004) |
 | `morning/core.py` | `Context` passed to blocks |
@@ -47,7 +48,7 @@ sequenceDiagram
     end
 ```
 
-- Render reasons: `missing`, `new_day`, `config`, `daily`, `window`, `interval`, `manual`.
+- Render reasons: `missing`, `new_day`, `config`, `daypart`, `schedule`, `daily`, `window`, `interval`, `manual`.
 - One render at a time (`threading.Lock`); the loop skips if a render is in progress.
 - Startup: warm up TTS models, render fallback, then the loop renders if due.
 - Cost of a re-render ≈ synthesizing only changed phrases (weather) + one ffmpeg concat.
@@ -59,11 +60,11 @@ sequenceDiagram
 | `tts-cache/<provider>/` | WAV per phrase (content-addressed) |
 | `text-cache/` | Cached LLM-rewritten scripts (keyed by date, model, facts) |
 | `silence/` | Cached pauses |
-| `out/episode.mp3`, `episode.txt`, `meta.json` | Current episode |
+| `out/episode.mp3`, `episode.txt`, `meta.json`, `state.json` | Current episode & state |
 | `out/fallback.mp3`, `fallback.txt` | Placeholder |
 
 ## Configuration
-See `config.example.yaml` (commented). Sections: `child`, `timezone`, `location`, `render`,
+See `config.example.yaml` (commented). Sections: `child`, `timezone`, `location`, `dayparts`, `render`,
 `fallback`, `writer`, `llm`, `tts`, `audio`, `blocks`, `schedule`, `countdown`, `music`.
 
 ## Runtime

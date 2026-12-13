@@ -1,11 +1,13 @@
 """When to render, and which file to serve. Pure functions: no clocks, no I/O.
 
-Rendering is never done on request (the player fetches the stream at play time
-and would time out). Instead the episode is pre-rendered:
-
-  * a full render daily at `daily_at` (fills the TTS cache),
-  * re-renders every `every_minutes` inside the morning `window` (fresh weather),
-  * a render on a new day, on config change, or if the episode is missing.
+Rendering is never done on request. Instead the episode is pre-rendered whenever:
+  * the file is missing,
+  * the calendar day changed,
+  * config.yaml changed,
+  * the daypart changed (05:00 / 12:00 / 17:00 / 20:00),
+  * an event in today's schedule just started/passed,
+  * the daily warm render at `daily_at` is due, or
+  * the weather refresh interval elapsed (morning window or daytime interval).
 """
 
 from __future__ import annotations
@@ -16,10 +18,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-
-def _hhmm(value: str) -> dt.time:
-    h, m = (int(x) for x in str(value).split(":"))
-    return dt.time(h, m)
+from morning.daypart import DaypartCfg, next_boundary_after, parse_hhmm
 
 
 @dataclass(frozen=True)
@@ -28,7 +27,8 @@ class RenderCfg:
     window_start: dt.time = dt.time(6, 0)
     window_end: dt.time = dt.time(10, 0)
     every_minutes: int = 20
-    outside_window_minutes: int = 0  # 0 = never outside the window
+    outside_window_minutes: int = 60  # daytime weather check (10:00..daytime_end); 0 disables
+    daytime_end: dt.time = dt.time(22, 0)
     stale_behavior: str = "fallback"  # fallback | yesterday
 
     @classmethod
@@ -37,11 +37,12 @@ class RenderCfg:
         w = r.get("window") or {}
         d = cls()
         return cls(
-            daily_at=_hhmm(r["daily_at"]) if "daily_at" in r else d.daily_at,
-            window_start=_hhmm(w["start"]) if "start" in w else d.window_start,
-            window_end=_hhmm(w["end"]) if "end" in w else d.window_end,
+            daily_at=parse_hhmm(r["daily_at"]) if "daily_at" in r else d.daily_at,
+            window_start=parse_hhmm(w["start"]) if "start" in w else d.window_start,
+            window_end=parse_hhmm(w["end"]) if "end" in w else d.window_end,
             every_minutes=int(w.get("every_minutes", d.every_minutes)),
             outside_window_minutes=int(r.get("outside_window_minutes", d.outside_window_minutes)),
+            daytime_end=parse_hhmm(r["daytime_end"]) if "daytime_end" in r else d.daytime_end,
             stale_behavior=str(r.get("stale_behavior", d.stale_behavior)),
         )
 
@@ -55,6 +56,8 @@ class RenderMeta:
     config_mtime: float
     reason: str = ""
     duration_seconds: Optional[float] = None
+    daypart: str = ""
+    schedule_key: str = ""
 
     @property
     def rendered_dt(self) -> dt.datetime:
@@ -72,7 +75,9 @@ class RenderMeta:
     @classmethod
     def load(cls, path: Path) -> Optional["RenderMeta"]:
         try:
-            return cls(**json.loads(path.read_text()))
+            raw = json.loads(path.read_text())
+            known = {f for f in cls.__dataclass_fields__}
+            return cls(**{k: v for k, v in raw.items() if k in known})
         except (FileNotFoundError, ValueError, TypeError):
             return None
 
@@ -82,9 +87,9 @@ def _in_window(t: dt.time, cfg: RenderCfg) -> bool:
 
 
 def render_due(now: dt.datetime, last: Optional[RenderMeta], config_mtime: float,
-               cfg: RenderCfg, episode_exists: bool = True) -> Optional[str]:
-    """Return why a render is due ('missing', 'new_day', 'config', 'daily', 'window',
-    'interval'), or None."""
+               cfg: RenderCfg, episode_exists: bool = True,
+               daypart: str = "", schedule_key: str = "") -> Optional[str]:
+    """Return why a render is due, or None."""
     if last is None or not episode_exists:
         return "missing"
     last_at = last.rendered_dt.astimezone(now.tzinfo)
@@ -92,6 +97,10 @@ def render_due(now: dt.datetime, last: Optional[RenderMeta], config_mtime: float
         return "new_day"
     if config_mtime > last.config_mtime:
         return "config"
+    if daypart and last.daypart != daypart:
+        return "daypart"
+    if schedule_key and last.schedule_key != schedule_key:
+        return "schedule"
     daily = dt.datetime.combine(now.date(), cfg.daily_at, tzinfo=now.tzinfo)
     if now >= daily > last_at:
         return "daily"
@@ -99,32 +108,48 @@ def render_due(now: dt.datetime, last: Optional[RenderMeta], config_mtime: float
     if _in_window(now.time(), cfg):
         if elapsed_min >= cfg.every_minutes:
             return "window"
-    elif cfg.outside_window_minutes and elapsed_min >= cfg.outside_window_minutes:
+    elif (cfg.outside_window_minutes
+          and cfg.window_end <= now.time() < cfg.daytime_end
+          and elapsed_min >= cfg.outside_window_minutes):
         return "interval"
     return None
 
 
-def next_render_at(now: dt.datetime, last: Optional[RenderMeta], cfg: RenderCfg) -> dt.datetime:
+def next_render_at(now: dt.datetime, last: Optional[RenderMeta], cfg: RenderCfg,
+                   dcfg: Optional[DaypartCfg] = None,
+                   next_event: Optional[dt.datetime] = None) -> dt.datetime:
     """Best estimate of the next scheduled render (for /health)."""
     if last is None:
         return now
     last_at = last.rendered_dt.astimezone(now.tzinfo)
     tz = now.tzinfo
     today = now.date()
-    candidates = [dt.datetime.combine(today + dt.timedelta(days=1), dt.time(0, 0), tzinfo=tz)]
+    candidates = [
+        dt.datetime.combine(today + dt.timedelta(days=1), dt.time(0, 0), tzinfo=tz),
+        next_boundary_after(now, dcfg),
+    ]
+    if next_event is not None and next_event > now:
+        candidates.append(next_event)
     daily = dt.datetime.combine(today, cfg.daily_at, tzinfo=tz)
     if last_at < daily:
         candidates.append(max(daily, now))
     start = dt.datetime.combine(today, cfg.window_start, tzinfo=tz)
     end = dt.datetime.combine(today, cfg.window_end, tzinfo=tz)
+    day_end = dt.datetime.combine(today, cfg.daytime_end, tzinfo=tz)
     if now < start:
         candidates.append(start)
     elif now < end:
         nxt = max(last_at + dt.timedelta(minutes=cfg.every_minutes), now)
         if nxt < end:
             candidates.append(nxt)
-    if cfg.outside_window_minutes and not (start <= now < end):
-        candidates.append(max(last_at + dt.timedelta(minutes=cfg.outside_window_minutes), now))
+        elif cfg.outside_window_minutes:
+            after_win = max(last_at + dt.timedelta(minutes=cfg.outside_window_minutes), end)
+            if after_win < day_end:
+                candidates.append(after_win)
+    elif cfg.outside_window_minutes and now < day_end:
+        nxt = max(last_at + dt.timedelta(minutes=cfg.outside_window_minutes), now)
+        if nxt < day_end:
+            candidates.append(nxt)
     return min(candidates)
 
 
