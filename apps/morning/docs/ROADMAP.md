@@ -34,5 +34,7 @@
   - only skip/advance the riddle and switch `polish_word` to recap *after* today's episode was actually played (so a late wake-up still gets the riddle and full word lesson);
   - track render history (provider, fallback status, duration) for diagnostics.
 - [ ] Auto-play at wake-up time without a card (Yoto MQTT command) — may live in `remote`
-- [ ] Custom 16×16 card icon
+- [ ] **Dynamic 16×16 weather & temperature icon on the player screen:**
+  - generate 16×16 RGBA PNG (`iconUrl16x16`) or short 2–8 frame animated GIFs (sun, rain, snow, moon + 3×5 pixel temperature alternating frames) and test compatibility on the 1st-gen player;
+  - support uploading icons via Yoto API (`autoConvert=false` for GIFs) and/or serving live `/{token}/icon.png`.
 - [ ] Periodic cleanup of old files in `data/morning/tts-cache/` and `text-cache/`
