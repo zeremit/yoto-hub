@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#0f172a"/>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="#334155" stroke-width="2"/>
+  <!-- Yoto-style knobs -->
+  <rect x="17" y="11" width="9" height="7" rx="3" fill="#f59e0b"/>
+  <rect x="38" y="11" width="9" height="7" rx="3" fill="#38bdf8"/>
+  <!-- Player body -->
+  <rect x="12" y="16" width="40" height="36" rx="9" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
+  <!-- Screen -->
+  <rect x="18" y="22" width="28" height="20" rx="4" fill="#0b1220"/>
+  <!-- Sunrise + sound horizon -->
+  <circle cx="32" cy="33" r="6" fill="#fbbf24"/>
+  <rect x="21" y="34" width="22" height="5" rx="2" fill="#0b1220"/>
+  <rect x="21" y="36" width="22" height="3" rx="1.5" fill="#38bdf8"/>
+  <!-- Smile dots -->
+  <circle cx="24" cy="46.5" r="1.6" fill="#94a3b8"/>
+  <circle cx="32" cy="46.5" r="1.6" fill="#94a3b8"/>
+  <circle cx="40" cy="46.5" r="1.6" fill="#94a3b8"/>
+</svg>

@@ -57,9 +57,13 @@ def test_admin_requires_auth_and_fails_closed(tmp_path):
 def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     client, r = admin_env
 
-    # Unauthenticated -> redirects page, 401 on API
+    # Unauthenticated -> redirects page, 401 on API, favicons stay public
     assert client.get("/admin", follow_redirects=False).status_code == 302
     assert client.get("/admin/api/state").status_code == 401
+    assert 'rel="icon"' in client.get("/admin/login").text
+    assert client.get("/admin/favicon.svg").headers["content-type"].startswith("image/svg+xml")
+    assert client.get("/admin/apple-touch-icon.png").content.startswith(b"\x89PNG")
+    assert client.get("/favicon.ico").status_code == 200
 
     # Login
     assert client.post("/admin/auth/dev", data={"password": "pw"}, follow_redirects=False).status_code == 302

@@ -10,6 +10,11 @@
 		respond "ok" 200
 	}
 
+	@icons path /favicon.ico /favicon.svg /apple-touch-icon.png
+	handle @icons {
+		reverse_proxy digest:8080
+	}
+
 	handle_path /digest/* {
 		reverse_proxy digest:8080
 	}

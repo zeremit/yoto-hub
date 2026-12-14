@@ -17,12 +17,13 @@ import os
 import secrets
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Optional
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -32,6 +33,12 @@ SESSION_COOKIE = "yoto_admin"
 STATE_COOKIE = "yoto_oauth_state"
 SESSION_TTL_SECONDS = 30 * 86400
 STATE_TTL_SECONDS = 600
+ASSETS_DIR = Path(__file__).with_name("assets")
+_ASSET_MIME = {
+    "favicon.svg": "image/svg+xml",
+    "favicon.ico": "image/x-icon",
+    "apple-touch-icon.png": "image/png",
+}
 
 
 @dataclass(frozen=True)
@@ -161,6 +168,9 @@ def _login_html(cfg: AdminAuthConfig, error: str = "") -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>yoto-hub · Sign in</title>
+<link rel="icon" type="image/svg+xml" href="{cfg.path_for('/admin/favicon.svg')}">
+<link rel="alternate icon" href="{cfg.path_for('/admin/favicon.ico')}">
+<link rel="apple-touch-icon" sizes="180x180" href="{cfg.path_for('/admin/apple-touch-icon.png')}">
 <style>
   body{{font-family:-apple-system,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;
        display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}}
@@ -342,5 +352,23 @@ def create_auth_router(
         resp = RedirectResponse(cfg.path_for("/admin/login"), status_code=302)
         resp.delete_cookie(SESSION_COOKIE, path="/")
         return resp
+
+    def _serve_asset(filename: str) -> Response:
+        path = ASSETS_DIR / filename
+        if not path.exists():
+            raise HTTPException(status_code=404)
+        return Response(
+            content=path.read_bytes(),
+            media_type=_ASSET_MIME[filename],
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    for _fname in _ASSET_MIME:
+        def _make_handler(name: str):
+            return lambda: _serve_asset(name)
+
+        _fn = _make_handler(_fname)
+        router.add_api_route(f"/admin/{_fname}", _fn, methods=["GET"])
+        router.add_api_route(f"/{_fname}", _fn, methods=["GET"])
 
     return router
