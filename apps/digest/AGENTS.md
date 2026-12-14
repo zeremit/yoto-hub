@@ -3,7 +3,7 @@
 App-specific rules. Hub rules in `../../AGENTS.md` apply too.
 
 ## Read first
-- `docs/SPEC.md` — requirements and acceptance criteria (update it before changing behaviour).
+- `docs/SPEC.md` — requirements and acceptance criteria (**two-phase spec gate**: for new features/behaviour changes, update `SPEC.md` first and wait for user approval before touching code; see `../../AGENTS.md`).
 - `docs/ARCHITECTURE.md` — blocks, rendering lifecycle, endpoints.
 
 ## Rules

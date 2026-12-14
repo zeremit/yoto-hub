@@ -24,15 +24,14 @@ Start with `docs/VISION.md` and `docs/ARCHITECTURE.md`.
 **Docs live next to the code they describe.** Cross-app concerns go to `docs/`;
 app-only concerns go to `apps/<name>/docs/`.
 
-## Workflow (spec-first)
+## Workflow (spec-first gate)
+For any new feature or behaviour change, work in **two separate phases** (never edit code and `SPEC.md` in the same step unless the user explicitly asks to skip approval; small bugfixes/typos that don't change behaviour are exempt):
 1. New idea -> add to the relevant `ROADMAP.md` (hub for new apps, app for features).
-2. Before implementing: update `SPEC.md` (requirements + acceptance criteria).
-3. If you chose between alternatives -> write a short ADR in `decisions/`
-   (`NNNN-title.md`: Context / Decision / Consequences). Never rewrite accepted ADRs;
-   supersede them with a new one.
-4. Implement + tests.
-5. Update `ARCHITECTURE.md`, `README.md`, `config.example.yaml`, and the ROADMAP status.
-6. Run `make test` — it must pass before you call the task done.
+2. **Phase 1 — Spec only (STOP for approval):** update `SPEC.md` (scenarios, FR, acceptance criteria) and, if choosing between architectural alternatives, write a short ADR in `decisions/` (`NNNN-title.md`: Context / Decision / Consequences). Never rewrite accepted ADRs; supersede them with a new one. **Do NOT edit code yet** — show the spec changes and wait for the user's "ok / proceed".
+3. **Phase 2 — Implement + tests:** only after spec approval, write code and tests.
+4. Update `ARCHITECTURE.md`, `README.md`, `config.example.yaml`, and the `ROADMAP.md` status.
+5. Run `make test` (`.venv/bin/pytest`) — it must pass before you call the task done.
+6. Commit locally, and **do not `git push`** unless the user explicitly asks to push.
 
 ## Conventions
 - **Language:** Python 3.12 in containers (code must stay 3.9-compatible for local dev on macOS).
