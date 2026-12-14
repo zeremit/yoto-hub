@@ -29,6 +29,7 @@ class Context:
     http: httpx.Client
     data_dir: Path = PACKAGE_DATA
     extra: dict[str, Any] = field(default_factory=dict)
+    refresh_cache: bool = False
 
     @property
     def daypart(self) -> str:

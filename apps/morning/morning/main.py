@@ -12,7 +12,7 @@ import secrets
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, PlainTextResponse
 
 from morning.service import Renderer, Settings
@@ -64,10 +64,10 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Tru
         return renderer.state()
 
     @app.get("/{token}/refresh", response_class=PlainTextResponse)
-    def refresh(token: str):
+    def refresh(token: str, no_cache: bool = Query(False, alias="no-cache")):
         """Manual re-render for parents (waits for the render to finish)."""
         check(token)
-        renderer.render("manual")
+        renderer.render("manual", no_cache=no_cache)
         return PlainTextResponse(renderer.transcript.read_text(encoding="utf-8"), headers=NO_CACHE)
 
     return app

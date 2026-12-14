@@ -99,7 +99,7 @@ class Renderer:
         self.fallback_txt.write_text(text, encoding="utf-8")
         log.info("Fallback rendered")
 
-    def render(self, reason: str = "manual") -> RenderMeta:
+    def render(self, reason: str = "manual", *, no_cache: bool = False) -> RenderMeta:
         """Render the digest for the current moment. Blocks if another render is running."""
         with self.lock:
             self.rendering = True
@@ -111,8 +111,8 @@ class Renderer:
                 now = self.now(config)
                 dp = daypart_of(now, DaypartCfg.from_config(config))
                 skey = active_schedule_key(config, now)
-                log.info("Render started (%s/%s)", dp, reason)
-                segments, extra = build_episode(config, now, work_dir=self.settings.data_dir)
+                log.info("Render started (%s/%s%s)", dp, reason, ", no-cache" if no_cache else "")
+                segments, extra = build_episode(config, now, work_dir=self.settings.data_dir, no_cache=no_cache)
                 tts_provider = self.tts(config)
                 bitrate = (config.get("audio") or {}).get("bitrate", "128k")
                 render_mp3(segments, tts_provider, self.episode, self.settings.data_dir, bitrate)

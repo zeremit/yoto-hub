@@ -178,7 +178,7 @@ class LLMWriter(TextWriter):
     def _call_cached(self, system: str, prompt: str, cache_file: Optional[Path],
                      expect_pl: bool, min_chars: int, max_chars: int, min_segments: int,
                      ctx: Context, label: str = "llm", model_desc: str = "") -> tuple[list[Segment], str]:
-        if cache_file is not None and cache_file.exists():
+        if cache_file is not None and not ctx.refresh_cache and cache_file.exists():
             try:
                 segs = _parse_segments(cache_file.read_text("utf-8"), expect_pl,
                                        min_chars, max_chars, min_segments)

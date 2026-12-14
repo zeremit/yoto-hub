@@ -139,3 +139,17 @@ def test_prune_cache_cleans_old_tts_and_text_cache(env):
     assert r.prune_cache({"render": {"cache_days": 14}}) == 2
     assert not old_wav.exists() and not old_json.exists()
     assert fresh_wav.exists() and fresh_json.exists()
+
+
+def test_refresh_no_cache_query_param(env, monkeypatch):
+    client, r = env
+    seen = []
+
+    def fake_render(reason="manual", *, no_cache=False):
+        seen.append((reason, no_cache))
+        r.transcript.write_text("ok", encoding="utf-8")
+
+    monkeypatch.setattr(r, "render", fake_render)
+    assert client.get(f"/{TOKEN}/refresh").status_code == 200
+    assert client.get(f"/{TOKEN}/refresh?no-cache=true").status_code == 200
+    assert seen == [("manual", False), ("manual", True)]

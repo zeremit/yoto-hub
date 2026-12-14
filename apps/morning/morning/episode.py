@@ -29,7 +29,8 @@ def tz_of(config: dict[str, Any]) -> ZoneInfo:
 
 def build_episode(config: dict[str, Any], now: Optional[dt.datetime] = None,
                   http: Optional[httpx.Client] = None,
-                  work_dir: Optional[Path] = None) -> tuple[list[Segment], dict[str, Any]]:
+                  work_dir: Optional[Path] = None,
+                  no_cache: bool = False) -> tuple[list[Segment], dict[str, Any]]:
     """Run blocks + writer; return (segments, extra_state)."""
     now = now or dt.datetime.now(tz_of(config))
     dp = daypart_of(now, DaypartCfg.from_config(config))
@@ -41,6 +42,7 @@ def build_episode(config: dict[str, Any], now: Optional[dt.datetime] = None,
         config=config,
         rng=random.Random(seed),
         http=http or httpx.Client(headers={"User-Agent": "yoto-hub-morning/1.0"}),
+        refresh_cache=no_cache,
     )
     segments: list[Segment] = []
     try:

@@ -215,6 +215,53 @@ def test_llm_writer_retries_on_503_and_invalid_json(tmp_path, monkeypatch):
     assert out[2].text == "На улице плюс два градуса, надевай куртку."
 
 
+def test_llm_writer_refresh_cache_bypasses_and_updates_cache(tmp_path):
+    main1 = json.dumps({"segments": [
+        {"lang": "ru", "text": "Первый вариант выпуска для Тимы!", "pause": 0.4},
+        {"lang": "pl", "text": "Dzień dobry, Tymek!", "pause": 0.6},
+        {"lang": "ru", "text": "{{WEATHER}}", "pause": 0.4},
+        {"lang": "ru", "text": "Хорошего дня!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    weather1 = json.dumps({"segments": [
+        {"lang": "ru", "text": "Погода номер один, плюс два!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    main2 = json.dumps({"segments": [
+        {"lang": "ru", "text": "Второй свежий вариант для Тимы!", "pause": 0.4},
+        {"lang": "pl", "text": "Dzień dobry, Tymek!", "pause": 0.6},
+        {"lang": "ru", "text": "{{WEATHER}}", "pause": 0.4},
+        {"lang": "ru", "text": "Отличного настроения!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    weather2 = json.dumps({"segments": [
+        {"lang": "ru", "text": "Погода номер два, плюс два!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+
+    calls = []
+    cfg = {
+        "writer": {"provider": "llm", "llm": {"cache": True, "min_chars": 20}},
+        "llm": {"provider": "gemini", "gemini": {"api_key": "k"}},
+    }
+    client = _gemini_responder([main1, weather1, main2, weather2], calls=calls)
+    w = create_writer(cfg)
+    day = dt.date(2026, 12, 12)
+
+    # First call populates cache
+    out1 = w.write(SAMPLE_SEGMENTS, make_ctx(day, cfg, client), work_dir=tmp_path)
+    assert len(calls) == 2 and "Первый" in out1[0].text
+
+    # refresh_cache=True bypasses existing cache and updates it with fresh response
+    ctx_fresh = make_ctx(day, cfg, client)
+    ctx_fresh.refresh_cache = True
+    out2 = w.write(SAMPLE_SEGMENTS, ctx_fresh, work_dir=tmp_path)
+    assert len(calls) == 4 and "Второй" in out2[0].text
+    assert ctx_fresh.extra["writer"]["main"] == "llm"
+
+    # Subsequent cached call picks up the updated response
+    ctx_cached = make_ctx(day, cfg, client)
+    out3 = w.write(SAMPLE_SEGMENTS, ctx_cached, work_dir=tmp_path)
+    assert len(calls) == 4 and "Второй" in out3[0].text
+    assert ctx_cached.extra["writer"]["main"] == "cache"
+
+
 def test_config_env_default_used_when_env_is_empty(tmp_path, monkeypatch):
     from morning.config import load_config
 
