@@ -45,14 +45,15 @@ def test_nothing_ready_is_503_and_kicks_render(env):
     assert r.wake.is_set()
 
 
-def test_fresh_episode_served_with_no_store_and_range(env):
+def test_fresh_episode_served_with_revalidation_and_range(env):
     client, r = env
     write_episode(r)
     resp = client.get(f"/{TOKEN}/episode.mp3")
     assert resp.status_code == 200
     assert resp.content.startswith(b"EPISODE")
     assert resp.headers["content-type"] == "audio/mpeg"
-    assert "no-store" in resp.headers["cache-control"]
+    assert "no-cache" in resp.headers["cache-control"]
+    assert "etag" in resp.headers
     assert not r.wake.is_set()
     ranged = client.get(f"/{TOKEN}/episode.mp3", headers={"Range": "bytes=0-6"})
     assert ranged.status_code == 206 and ranged.content == b"EPISODE"
@@ -65,6 +66,7 @@ def test_stale_episode_serves_fallback_without_waiting(env):
     r.fallback.write_bytes(b"FALLBACK")
     resp = client.get(f"/{TOKEN}/episode.mp3")
     assert resp.status_code == 200 and resp.content == b"FALLBACK"
+    assert "no-store" in resp.headers["cache-control"]
     assert r.wake.is_set()
 
 

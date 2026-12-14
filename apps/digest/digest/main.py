@@ -28,6 +28,7 @@ from yoto_common.metrics import (
 from yoto_common.web_auth import AdminAuthConfig, create_auth_router
 
 NO_CACHE = {"Cache-Control": "no-store, max-age=0"}
+EPISODE_CACHE = {"Cache-Control": "no-cache, must-revalidate"}
 
 
 def create_app(settings: Optional[Settings] = None, start_background: bool = True,
@@ -90,7 +91,8 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Tru
         request.state.playback_file = kind
         if path is None:
             raise HTTPException(status_code=503, detail="Not ready yet", headers={"Retry-After": "60"})
-        return FileResponse(path, media_type="audio/mpeg", headers=NO_CACHE)
+        headers = EPISODE_CACHE if kind == "episode" else NO_CACHE
+        return FileResponse(path, media_type="audio/mpeg", headers=headers)
 
     @app.get("/{token}/episode.txt", response_class=PlainTextResponse)
     def episode_txt(token: str):

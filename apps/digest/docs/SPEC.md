@@ -58,7 +58,7 @@ and a song (skipped at bedtime).
 | NFR-2 | Episode length 1.5–3 min (without song) |
 | NFR-3 | Works without cloud keys (`local` writer + `piper` TTS, Open-Meteo keyless) |
 | NFR-4 | URL contains a secret token (≥ 16 chars); wrong token -> 404 |
-| NFR-5 | `Cache-Control: no-store`; HTTP Range supported |
+| NFR-5 | Fresh `episode.mp3` uses `Cache-Control: no-cache, must-revalidate` (with `ETag` + HTTP `Range` support); `fallback.mp3` and `episode.txt` use `Cache-Control: no-store` |
 | NFR-6 | Config changes apply without restart |
 
 ## Endpoints (behind gateway prefix `/digest`)
