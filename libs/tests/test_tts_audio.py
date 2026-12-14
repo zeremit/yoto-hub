@@ -107,3 +107,24 @@ def test_silence_is_cached_and_correct_length(tmp_path):
 def test_segments_to_text():
     segs = [Segment("Привет"), Segment("Cześć", lang="pl"), Segment(audio_file=Path("/m/song.mp3"))]
     assert segments_to_text(segs) == "[ru] Привет\n[pl] Cześć\n[music: song.mp3]"
+
+
+def test_google_tts_retries_503(tmp_path, monkeypatch):
+    import base64
+    import httpx
+
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    calls = {"n": 0}
+
+    def fake_post(url, *, params=None, json=None, timeout=None):
+        calls["n"] += 1
+        req = httpx.Request("POST", url)
+        if calls["n"] < 2:
+            return httpx.Response(503, request=req, text="busy")
+        return httpx.Response(200, request=req, json={"audioContent": base64.b64encode(b"WAVDATA").decode()})
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    p = create_provider({"provider": "google", "google": {"api_key": "k"}}, tmp_path)
+    out = p.synthesize("Привет", "ru")
+    assert calls["n"] == 2
+    assert out.read_bytes() == b"WAVDATA"

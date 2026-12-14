@@ -40,10 +40,10 @@ def _gemini_responder(payload_text: str | list[str], calls: list | None = None, 
         idx["i"] += 1
         if calls is not None:
             calls.append(json.loads(req.content))
-        st = status[i] if isinstance(status, list) else status
+        st = status[min(i, len(status) - 1)] if isinstance(status, list) else status
         if st != 200:
             return httpx.Response(st, text="error")
-        txt = payload_text[i] if isinstance(payload_text, list) else payload_text
+        txt = payload_text[min(i, len(payload_text) - 1)] if isinstance(payload_text, list) else payload_text
         return httpx.Response(200, json={
             "candidates": [{"content": {"parts": [{"text": txt}]}}],
         })
@@ -103,7 +103,8 @@ def test_llm_writer_splits_weather_and_caches_independently(tmp_path):
     assert out3[0].text == out1[0].text  # main unchanged
 
 
-def test_llm_writer_independent_fallbacks(tmp_path):
+def test_llm_writer_independent_fallbacks(tmp_path, monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda _: None)
     cfg = {
         "writer": {"provider": "llm"},
         "llm": {"provider": "gemini", "gemini": {"api_key": "k"}},
@@ -180,6 +181,37 @@ def test_episode_preserves_music_and_falls_back_on_broken_writer(tmp_path):
     segs_fb = build_segments(broken_cfg, dt.datetime(2026, 12, 12, 7, 30, tzinfo=TZ), work_dir=tmp_path)
     assert any("Тима" in s.text for s in segs_fb)
     assert segs_fb[-1].audio_file == Path(song)
+
+
+def test_llm_writer_retries_on_503_and_invalid_json(tmp_path, monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    main_ok = json.dumps({"segments": [
+        {"lang": "ru", "text": "Привет, Тима! Это отличный день!", "pause": 0.4},
+        {"lang": "pl", "text": "Dzień dobry, Tymek!", "pause": 0.6},
+        {"lang": "ru", "text": "{{WEATHER}}", "pause": 0.4},
+        {"lang": "ru", "text": "Хорошего дня!", "pause": 0.9},
+    ]}, ensure_ascii=False)
+    weather_ok = json.dumps({"segments": [
+        {"lang": "ru", "text": "На улице плюс два градуса, надевай куртку.", "pause": 0.9},
+    ]}, ensure_ascii=False)
+
+    cfg = {
+        "writer": {"provider": "llm", "llm": {"cache": False, "min_chars": 20}},
+        "llm": {"provider": "gemini", "gemini": {"api_key": "k"}},
+    }
+    # Call 1 (main): invalid JSON -> retried -> Call 2 (main): valid JSON
+    # Call 3 (weather): 503 -> retried -> Call 4 (weather): 200 valid JSON
+    calls = []
+    client = _gemini_responder(
+        ["{bad json", main_ok, "", weather_ok],
+        calls=calls,
+        status=[200, 200, 503, 200],
+    )
+    ctx = make_ctx(dt.date(2026, 12, 12), cfg, client)
+    out = create_writer(cfg).write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path)
+    assert len(calls) == 4
+    assert ctx.extra["writer"]["fallback"] is False
+    assert out[2].text == "На улице плюс два градуса, надевай куртку."
 
 
 def test_config_env_default_used_when_env_is_empty(tmp_path, monkeypatch):

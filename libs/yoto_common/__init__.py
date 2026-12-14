@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional, TypeVar
+
+import httpx
 
 __version__ = "0.1.0"
+
+log = logging.getLogger(__name__)
+T = TypeVar("T")
+RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
 
 def import_object(spec: str) -> Any:
@@ -15,6 +22,44 @@ def import_object(spec: str) -> Any:
     module_name, _, attr = spec.partition(":")
     module = importlib.import_module(module_name)
     return getattr(module, attr) if attr else module
+
+
+def _retry_delay(attempt: int, err: Exception, backoff: tuple[float, ...]) -> float:
+    if isinstance(err, httpx.HTTPStatusError):
+        raw = err.response.headers.get("Retry-After", "").strip()
+        if raw.isdigit():
+            return min(float(raw), 30.0)
+    return backoff[min(attempt, len(backoff) - 1)]
+
+
+def request_with_retry(
+    fn: Callable[[], httpx.Response],
+    *,
+    retries: int = 3,
+    backoff: tuple[float, ...] = (1.0, 3.0, 7.0),
+    sleep: Optional[Callable[[float], None]] = None,
+    label: str = "HTTP request",
+) -> httpx.Response:
+    """Run an HTTP call, retrying transient network errors, 408/429, and 5xx."""
+    attempts = max(1, retries + 1)
+    wait = sleep or time.sleep
+    for attempt in range(attempts):
+        try:
+            r = fn()
+            r.raise_for_status()
+            return r
+        except (httpx.TransportError, httpx.HTTPStatusError) as err:
+            retryable = isinstance(err, httpx.TransportError) or (
+                err.response.status_code in RETRYABLE_STATUS_CODES
+            )
+            if not retryable or attempt >= attempts - 1:
+                raise
+            delay = _retry_delay(attempt, err, backoff)
+            log.warning("%s failed (%s); retrying in %.1fs (%d/%d)",
+                        label, err, delay, attempt + 1, retries)
+            if delay > 0:
+                wait(delay)
+    raise AssertionError("unreachable")
 
 
 def prune_old_files(

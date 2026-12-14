@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 
+from yoto_common import request_with_retry
 from yoto_common.llm import LLMProvider
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
@@ -45,12 +46,14 @@ class GeminiLLM(LLMProvider):
 
         url = f"{BASE_URL}/models/{model}:generateContent"
         timeout = float(self.options.get("timeout", 90))
+        retries = int(self.options.get("retries", 3))
         headers = {"x-goog-api-key": api_key}
-        if self.http is not None:
-            r = self.http.post(url, headers=headers, json=body, timeout=timeout)
-        else:
-            r = httpx.post(url, headers=headers, json=body, timeout=timeout)
-        r.raise_for_status()
+        post = self.http.post if self.http is not None else httpx.post
+        r = request_with_retry(
+            lambda: post(url, headers=headers, json=body, timeout=timeout),
+            retries=retries,
+            label=f"Gemini ({model})",
+        )
         data = r.json()
         parts = data["candidates"][0]["content"]["parts"]
         return "".join(p.get("text", "") for p in parts).strip()

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import httpx
 
+from yoto_common import request_with_retry
 from yoto_common.tts import TTSProvider
 
 DEFAULT_VOICES = {"ru": "ru-RU-Wavenet-A", "pl": "pl-PL-Wavenet-F"}
@@ -46,6 +47,10 @@ class GoogleTTS(TTSProvider):
                 "speakingRate": float(self.options.get("speaking_rate", 1.0)),
             },
         }
-        r = httpx.post(URL, params={"key": api_key}, json=body, timeout=30)
-        r.raise_for_status()
+        retries = int(self.options.get("retries", 3))
+        r = request_with_retry(
+            lambda: httpx.post(URL, params={"key": api_key}, json=body, timeout=30),
+            retries=retries,
+            label=f"GoogleTTS ({voice})",
+        )
         out_path.write_bytes(base64.b64decode(r.json()["audioContent"]))  # WAV incl. header

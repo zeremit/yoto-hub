@@ -90,3 +90,35 @@ def test_empty_model_falls_back_to_default():
     llm = create_llm({"provider": "gemini", "gemini": {"api_key": "k", "model": ""}}, http=client)
     assert llm.generate("s", "p") == "ok"
     assert "/models/gemini-3.8-flash:generateContent" in seen["url"]
+
+
+def test_gemini_retries_transient_503_and_fails_fast_on_400(monkeypatch):
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    attempts = {"n": 0}
+
+    def ok_after_503(req: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        if attempts["n"] < 3:
+            return httpx.Response(503, text="Service Unavailable")
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+
+    llm = create_llm(
+        {"provider": "gemini", "gemini": {"api_key": "k"}},
+        http=httpx.Client(transport=httpx.MockTransport(ok_after_503)),
+    )
+    assert llm.generate("s", "p") == "ok"
+    assert attempts["n"] == 3
+
+    attempts["n"] = 0
+
+    def bad_request(req: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        return httpx.Response(400, text="Bad Request")
+
+    llm_400 = create_llm(
+        {"provider": "gemini", "gemini": {"api_key": "k"}},
+        http=httpx.Client(transport=httpx.MockTransport(bad_request)),
+    )
+    with pytest.raises(httpx.HTTPStatusError):
+        llm_400.generate("s", "p")
+    assert attempts["n"] == 1

@@ -7,6 +7,7 @@ import logging
 from morning.blocks import block
 from morning.blocks.schedule import has_kindergarten
 from morning.core import Context, Segment
+from yoto_common import request_with_retry
 from yoto_common.ru_text import temperature_words
 
 log = logging.getLogger(__name__)
@@ -79,8 +80,12 @@ def weather(ctx: Context, opts: dict) -> list[Segment]:
         "forecast_days": 2,
     }
     try:
-        r = ctx.http.get("https://api.open-meteo.com/v1/forecast", params=params, timeout=10)
-        r.raise_for_status()
+        r = request_with_retry(
+            lambda: ctx.http.get("https://api.open-meteo.com/v1/forecast", params=params, timeout=10),
+            retries=2,
+            backoff=(0.5, 1.5),
+            label="Open-Meteo",
+        )
         data = r.json()
         dp = ctx.daypart
         city = loc.get("name_prepositional", "Варшаве")

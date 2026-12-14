@@ -184,12 +184,17 @@ class Renderer:
 
     def loop(self) -> None:
         self.warm_up()
+        wait_seconds = TICK_SECONDS
         while True:
             try:
                 self.render_if_due()
+                wait_seconds = TICK_SECONDS
             except Exception:
-                log.exception("Background render failed")
-            self.wake.wait(TICK_SECONDS)
+                log.exception("Background render failed (retry in %ds)", wait_seconds)
+                wait_seconds = min(wait_seconds * 2, 300)
+            self.wake.wait(wait_seconds)
+            if self.wake.is_set():
+                wait_seconds = TICK_SECONDS
             self.wake.clear()
 
     def start(self) -> threading.Thread:

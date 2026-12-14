@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 
+from yoto_common import request_with_retry
 from yoto_common.llm import LLMProvider
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
@@ -48,9 +49,11 @@ class OpenAILLM(LLMProvider):
         url = f"{base_url}/chat/completions"
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         timeout = float(self.options.get("timeout", 90))
-        if self.http is not None:
-            r = self.http.post(url, headers=headers, json=body, timeout=timeout)
-        else:
-            r = httpx.post(url, headers=headers, json=body, timeout=timeout)
-        r.raise_for_status()
+        retries = int(self.options.get("retries", 3))
+        post = self.http.post if self.http is not None else httpx.post
+        r = request_with_retry(
+            lambda: post(url, headers=headers, json=body, timeout=timeout),
+            retries=retries,
+            label=f"OpenAI ({body['model']})",
+        )
         return r.json()["choices"][0]["message"]["content"].strip()

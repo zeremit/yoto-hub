@@ -178,8 +178,17 @@ class LLMWriter(TextWriter):
             except Exception:
                 pass
         llm = create_llm(self.config.get("llm") or {}, http=ctx.http)
-        raw = llm.generate(system, prompt, json_mode=True)
-        rewritten = _parse_segments(raw, expect_pl, min_chars, max_chars, min_segments)
+        parse_attempts = 2
+        rewritten: list[Segment] = []
+        for attempt in range(parse_attempts):
+            raw = llm.generate(system, prompt, json_mode=True)
+            try:
+                rewritten = _parse_segments(raw, expect_pl, min_chars, max_chars, min_segments)
+                break
+            except (ValueError, json.JSONDecodeError) as e:
+                if attempt >= parse_attempts - 1:
+                    raise
+                log.warning("LLM returned invalid segments (%s); retrying once", e)
         if cache_file is not None:
             payload = [{"lang": s.lang, "text": s.text, "pause": s.pause} for s in rewritten]
             tmp = cache_file.with_suffix(".tmp")
