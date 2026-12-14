@@ -24,6 +24,7 @@ from typing import Any, Optional
 from digest.core import Context, Segment
 from digest.writer import TextWriter
 from yoto_common.llm import create_llm
+from yoto_common.metrics import LLM_DURATION, LLM_REQUESTS
 
 log = logging.getLogger(__name__)
 
@@ -179,7 +180,8 @@ class LLMWriter(TextWriter):
 
     def _call_cached(self, system: str, prompt: str, cache_file: Optional[Path],
                      expect_pl: bool, min_chars: int, max_chars: int, min_segments: int,
-                     ctx: Context, label: str = "llm", model_desc: str = "") -> tuple[list[Segment], str]:
+                     ctx: Context, label: str = "llm", model_desc: str = "",
+                     llm_provider: str = "", model_id: str = "") -> tuple[list[Segment], str]:
         if cache_file is not None and not ctx.refresh_cache and cache_file.exists():
             try:
                 segs = _parse_segments(cache_file.read_text("utf-8"), expect_pl,
@@ -203,7 +205,9 @@ class LLMWriter(TextWriter):
                 if attempt >= parse_attempts - 1:
                     raise
                 log.warning("LLM %s returned invalid segments (%s); retrying once", label, e)
-        log.info("LLM %s: ok in %.1fs (%d segments)", label, time.monotonic() - started, len(rewritten))
+        elapsed = time.monotonic() - started
+        LLM_DURATION.labels("digest", llm_provider or llm.name, model_id or "default", label).observe(elapsed)
+        log.info("LLM %s: ok in %.1fs (%d segments)", label, elapsed, len(rewritten))
         if cache_file is not None:
             payload = [{"lang": s.lang, "text": s.text, "pause": s.pause} for s in rewritten]
             tmp = cache_file.with_suffix(".tmp")
@@ -262,12 +266,14 @@ class LLMWriter(TextWriter):
                 main_out, main_status = self._call_cached(
                     system, prompt, cache_file, expect_pl, min_chars, max_chars, 3, ctx,
                     label="main", model_desc=f"{llm_provider}/{model_id or 'default'}",
+                    llm_provider=llm_provider, model_id=model_id or "default",
                 )
             except Exception as e:
                 log.warning("LLM main writer failed (%s), falling back to local templates", e)
                 main_out = main_in
                 main_status = "fallback"
                 main_error = _error_record(e, ctx.now.tzinfo)
+            LLM_REQUESTS.labels("digest", llm_provider, model_id or "default", "main", main_status).inc()
 
         # 2. Weather (separate short call, cached by target_date + daypart + weather facts)
         weather_out = weather_in
@@ -286,12 +292,14 @@ class LLMWriter(TextWriter):
                 weather_out, weather_status = self._call_cached(
                     w_system, w_prompt, w_cache, False, 15, 600, 1, ctx,
                     label="weather", model_desc=f"{llm_provider}/{model_id or 'default'}",
+                    llm_provider=llm_provider, model_id=model_id or "default",
                 )
             except Exception as e:
                 log.warning("LLM weather writer failed (%s), falling back to template weather", e)
                 weather_out = weather_in
                 weather_status = "fallback"
                 weather_error = _error_record(e, ctx.now.tzinfo)
+            LLM_REQUESTS.labels("digest", llm_provider, model_id or "default", "weather", weather_status).inc()
 
         info: dict[str, Any] = {
             "provider": "llm",

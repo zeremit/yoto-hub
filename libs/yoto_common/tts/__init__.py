@@ -46,6 +46,7 @@ class TTSProvider(ABC):
         self.work_dir = work_dir
         self.cache_dir = work_dir / "tts-cache" / self.name
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.metrics_app: str = ""
 
     def concurrency(self) -> int:
         raw = self.options.get("concurrency", self.default_concurrency)
@@ -71,8 +72,12 @@ class TTSProvider(ABC):
             try:
                 self._synthesize(text, lang, tmp)
                 tmp.replace(out)
+            except Exception:
+                self._record_metric(lang, "error", 0)
+                raise
             finally:
                 tmp.unlink(missing_ok=True)
+            self._record_metric(lang, "synthesized", len(text))
             preview = " ".join(text.split())
             if len(preview) > 60:
                 preview = preview[:57] + "..."
@@ -80,7 +85,17 @@ class TTSProvider(ABC):
                      lang, time.monotonic() - started, out.stat().st_size // 1024, preview)
         else:
             os.utime(out, None)
+            self._record_metric(lang, "cache", 0)
         return out
+
+    def _record_metric(self, lang: str, outcome: str, chars: int) -> None:
+        if not self.metrics_app:
+            return
+        from yoto_common.metrics import TTS_CHARS, TTS_SEGMENTS
+
+        TTS_SEGMENTS.labels(self.metrics_app, self.name, lang, outcome).inc()
+        if chars > 0:
+            TTS_CHARS.labels(self.metrics_app, self.name, lang).inc(chars)
 
     def synthesize_many(self, items: list[tuple[str, str]]) -> dict[tuple[str, str], Path]:
         """Synthesize unique `(text, lang)` pairs using up to `concurrency()` queued workers."""
@@ -112,8 +127,11 @@ class TTSProvider(ABC):
     def _synthesize(self, text: str, lang: str, out_path: Path) -> None: ...
 
 
-def create_provider(tts_config: dict[str, Any], work_dir: Path) -> TTSProvider:
+def create_provider(tts_config: dict[str, Any], work_dir: Path, app_name: str = "") -> TTSProvider:
     provider = tts_config.get("provider", "piper")
     cls = import_object(BUILTIN.get(provider, provider))
     options = tts_config.get(provider, {}) if provider in BUILTIN else tts_config.get("options", {})
-    return cls(options or {}, work_dir)
+    inst = cls(options or {}, work_dir)
+    if app_name:
+        inst.metrics_app = app_name
+    return inst

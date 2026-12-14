@@ -153,3 +153,61 @@ def test_refresh_no_cache_query_param(env, monkeypatch):
     assert client.get(f"/{TOKEN}/refresh").status_code == 200
     assert client.get(f"/{TOKEN}/refresh?no-cache=true").status_code == 200
     assert seen == [("manual", False), ("manual", True)]
+
+
+def test_prometheus_metrics_separate_port_and_token_safety(tmp_path, monkeypatch):
+    from io import BytesIO
+    from prometheus_client import REGISTRY, make_wsgi_app
+
+    import digest.main as main_mod
+    from yoto_common.metrics import render_latest
+
+    lifecycle: list[tuple[str, int]] = []
+
+    class _FakeServer:
+        server_address = ("0.0.0.0", 9108)
+
+        def shutdown(self):
+            lifecycle.append(("shutdown", 9108))
+
+        def server_close(self):
+            lifecycle.append(("close", 9108))
+
+    monkeypatch.setattr(main_mod, "start_metrics_server", lambda port: lifecycle.append(("start", port)) or (_FakeServer(), None))
+
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text("child: {name: Тима}\ntimezone: Europe/Warsaw\n", encoding="utf-8")
+    app = create_app(
+        Settings(config_path=cfg, data_dir=tmp_path / "data", token=TOKEN, metrics_port=9108),
+        start_background=False,
+    )
+    with TestClient(app) as client:
+        r = app.state.renderer
+        # Main :8080 app must not expose /metrics
+        assert client.get("/metrics").status_code == 404
+
+        # 503 when nothing ready, then fresh episode GET + Range 206
+        assert client.get(f"/{TOKEN}/episode.mp3").status_code == 503
+        write_episode(r)
+        assert client.get(f"/{TOKEN}/episode.mp3").status_code == 200
+        assert client.get(f"/{TOKEN}/episode.mp3", headers={"Range": "bytes=0-6"}).status_code == 206
+
+        # Separate port WSGI endpoint exposes Prometheus metrics cleanly without leaking raw TOKEN
+        captured = {}
+        wsgi_app = make_wsgi_app(REGISTRY)
+        body = b"".join(
+            wsgi_app(
+                {"REQUEST_METHOD": "GET", "PATH_INFO": "/metrics", "QUERY_STRING": "", "wsgi.input": BytesIO()},
+                lambda st, hdr: captured.update({"status": st, "headers": dict(hdr)}),
+            )
+        ).decode("utf-8")
+        assert captured["status"].startswith("200")
+        assert TOKEN not in body
+        assert 'yoto_episode_fresh{app="digest"} 1.0' in body
+        assert 'yoto_playback_requests_total{app="digest",file="episode",method="GET",status="200"}' in body
+        assert 'yoto_playback_requests_total{app="digest",file="episode",method="GET",status="206"}' in body
+        assert 'yoto_playback_requests_total{app="digest",file="none",method="GET",status="503"}' in body
+        assert 'route="/{token}/episode.mp3"' in body
+        assert "yoto_playback_last_request_timestamp_seconds" in render_latest().decode("utf-8")
+
+    assert lifecycle == [("start", 9108), ("shutdown", 9108), ("close", 9108)]

@@ -28,9 +28,14 @@ services:
     image: ghcr.io/zeremit/yoto-hub-digest:${IMAGE_TAG:-latest}
     container_name: yoto-digest
     restart: unless-stopped
+    # Prometheus metrics listen on port 9108 inside the container (never routed through gateway).
+    # Either scrape yoto-digest:9108/metrics over a shared Docker network, or publish to localhost/LAN:
+    # ports:
+    #   - "${DIGEST_METRICS_PORT:-9108}:9108"
     environment:
       - TZ=Europe/Warsaw
       - SECRET_TOKEN=${DIGEST_SECRET_TOKEN:?set DIGEST_SECRET_TOKEN in .env}
+      - METRICS_PORT=${DIGEST_METRICS_PORT:-9108}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - GEMINI_MODEL=${GEMINI_MODEL:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}

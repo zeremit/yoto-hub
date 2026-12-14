@@ -32,6 +32,7 @@ from digest.scheduler import (
 from digest.store import ConfigStore
 from yoto_common import prune_old_files
 from yoto_common.audio import duration_seconds, render_mp3, segments_to_text
+from yoto_common.metrics import RENDER_DURATION, RENDER_IN_PROGRESS, RENDER_TOTAL, dir_stats
 from yoto_common.tts import TTSProvider, create_provider
 
 log = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ class Settings:
     config_path: Path
     data_dir: Path
     token: str
+    metrics_port: int = 0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -51,6 +53,7 @@ class Settings:
             config_path=Path(os.environ.get("CONFIG_PATH", "/config/config.yaml")),
             data_dir=Path(os.environ.get("DATA_DIR", "/data")),
             token=os.environ.get("SECRET_TOKEN", ""),
+            metrics_port=int(os.environ.get("METRICS_PORT") or 0),
         )
 
 
@@ -94,7 +97,7 @@ class Renderer:
     def tts(self, config: dict[str, Any]) -> TTSProvider:
         key = repr(config.get("tts", {}))
         if self._tts is None or key != self._tts_key:
-            self._tts = create_provider(config.get("tts", {}), self.settings.data_dir)
+            self._tts = create_provider(config.get("tts", {}), self.settings.data_dir, app_name="digest")
             self._tts_key = key
         return self._tts
 
@@ -112,8 +115,9 @@ class Renderer:
         """Render the digest for the current moment. Blocks if another render is running."""
         with self.lock:
             self.rendering = True
+            RENDER_IN_PROGRESS.labels("digest").set(1)
+            started = time.monotonic()
             try:
-                started = time.monotonic()
                 mtime, db_ver = self.config_version()
                 config = self.config()
                 self.ensure_fallback(config)
@@ -149,10 +153,13 @@ class Renderer:
                     self._last_pruned_date = now.date()
                 self.last_error = None
                 self.last_error_at = None
+                RENDER_DURATION.labels("digest").observe(time.monotonic() - started)
+                RENDER_TOTAL.labels("digest", reason, "ok").inc()
                 log.info("Episode rendered (%s/%s) in %.1fs (%.1fs audio)",
                          dp, reason, meta.render_seconds, meta.duration_seconds or 0.0)
                 return meta
             except Exception as e:
+                RENDER_TOTAL.labels("digest", reason, "error").inc()
                 self.last_error = f"{type(e).__name__}: {e}"
                 try:
                     self.last_error_at = self.now(self.config()).isoformat(timespec="seconds")
@@ -161,6 +168,7 @@ class Renderer:
                 raise
             finally:
                 self.rendering = False
+                RENDER_IN_PROGRESS.labels("digest").set(0)
 
     def prune_cache(self, config: Optional[dict[str, Any]] = None) -> int:
         """Delete tts-cache / text-cache files unused for `render.cache_days` days."""
@@ -225,8 +233,8 @@ class Renderer:
         return t
 
     # --- serving ----------------------------------------------------------
-    def file_to_serve(self) -> Optional[Path]:
-        """Never renders. Kicks a background render if the episode is stale or daypart changed."""
+    def file_to_serve_with_kind(self) -> tuple[Optional[Path], str]:
+        """Never renders. Returns `(path, "episode"|"fallback"|"none")` and kicks if stale."""
         config = self.config()
         now = self.now(config)
         meta = self.meta()
@@ -238,7 +246,30 @@ class Renderer:
             self.kick()
         choice = choose_file(now.date(), meta, RenderCfg.from_config(config),
                              self.episode.exists(), self.fallback.exists())
-        return {"episode": self.episode, "fallback": self.fallback}.get(choice or "")
+        path = {"episode": self.episode, "fallback": self.fallback}.get(choice or "")
+        return path, (choice or "none")
+
+    def file_to_serve(self) -> Optional[Path]:
+        """Never renders. Kicks a background render if the episode is stale or daypart changed."""
+        return self.file_to_serve_with_kind()[0]
+
+    def metrics_snapshot(self) -> dict[str, Any]:
+        """Return live episode freshness & cache disk metrics for Prometheus scrapes."""
+        config = self.config()
+        now = self.now(config)
+        meta = self.meta()
+        dp = daypart_of(now, DaypartCfg.from_config(config))
+        skey = active_schedule_key(config, now)
+        return {
+            "fresh": self._is_fresh(meta, now, dp, skey),
+            "has_error": self.last_error is not None,
+            "rendered_at": meta.rendered_at if meta else None,
+            "duration_seconds": meta.duration_seconds if meta else None,
+            "caches": {
+                "tts": dir_stats(self.settings.data_dir / "tts-cache", (".wav",)),
+                "text": dir_stats(self.settings.data_dir / "text-cache", (".json",)),
+            },
+        }
 
     def _is_fresh(self, meta: Optional[RenderMeta], now: dt.datetime, dp: str, skey: str) -> bool:
         return bool(

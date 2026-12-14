@@ -10,6 +10,7 @@ description = "Shared building blocks for yoto-hub apps: TTS providers, audio re
 requires-python = ">=3.9"
 dependencies = [
     "httpx>=0.27",
+    "prometheus-client>=0.20",
 ]
 
 [project.optional-dependencies]

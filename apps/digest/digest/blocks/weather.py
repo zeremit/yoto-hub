@@ -8,6 +8,7 @@ from digest.blocks import block
 from digest.blocks.schedule import has_kindergarten
 from digest.core import Context, Segment
 from yoto_common import request_with_retry
+from yoto_common.metrics import WEATHER_REQUESTS
 from yoto_common.ru_text import temperature_words
 
 log = logging.getLogger(__name__)
@@ -117,6 +118,7 @@ def weather(ctx: Context, opts: dict) -> list[Segment]:
             }
             log.info("Weather fetched (forecast %s): %.1f..%.1f°C, code=%d, rain=%.0f%%",
                      ctx.target_date.isoformat(), t_min, t_max, code_day, rain_prob)
+            WEATHER_REQUESTS.labels("digest", "ok").inc()
             return [Segment(text, pause=0.4), Segment(" ".join(tips), pause=0.9)]
 
         temp = float(data["current"]["temperature_2m"])
@@ -126,8 +128,10 @@ def weather(ctx: Context, opts: dict) -> list[Segment]:
         rain_prob = float(daily["precipitation_probability_max"][0] or 0)
         log.info("Weather fetched (current): %.1f°C (max %.1f°C), code=%d, rain=%.0f%%",
                  temp, t_max, code_now, rain_prob)
+        WEATHER_REQUESTS.labels("digest", "ok").inc()
     except Exception as e:
         log.warning("Weather unavailable: %s", e)
+        WEATHER_REQUESTS.labels("digest", "error").inc()
         return []
 
     intro = ctx.pick([
