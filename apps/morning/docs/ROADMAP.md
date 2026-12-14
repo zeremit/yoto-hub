@@ -24,6 +24,10 @@
 - [ ] **Admin UI with auth & pluggable `ConfigStore` (YAML + SQLite):**
   - extract `ConfigStore` (`load()`, `version()`, `save()`) from `service.py` / `scheduler.py` (replacing raw `config_mtime`) so schedule, countdowns, and words/riddles can move to SQLite (or a hybrid YAML + SQLite store) while secrets stay in `.env`;
   - mobile-friendly parents' web UI (`/morning/admin`) protected by login + signed cookie (or separate subdomain with NPM Access List).
+- [ ] **Listening history in SQLite (heard-once riddles & adaptive word recap):**
+  - log actual `GET /{token}/episode.mp3` plays (ignoring `HEAD`, short pause/resume debounces, and using a separate `/{token}/preview.mp3` for parent testing);
+  - only skip/advance the riddle and switch `polish_word` to recap *after* today's episode was actually played (so a late wake-up still gets the riddle and full word lesson);
+  - track render history (provider, fallback status, duration) for diagnostics.
 - [ ] Auto-play at wake-up time without a card (Yoto MQTT command) — may live in `remote`
 - [ ] Custom 16×16 card icon
 - [ ] Periodic cleanup of old files in `data/morning/tts-cache/` and `text-cache/`
