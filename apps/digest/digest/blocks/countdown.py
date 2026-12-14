@@ -30,10 +30,17 @@ def next_occurrence(
 
 def active_events(config: dict[str, Any], today: dt.date,
                   default_window: Optional[int] = None) -> list[tuple[int, dict]]:
-    """Return `(days_left, event)` pairs within each event's window, sorted soonest-first."""
+    """Return `(days_left, event)` pairs within window, sorted soonest-first.
+
+    Combines `countdown.events` with enabled `schedule.holidays` entries that set
+    `countdown_days > 0` (active for `1..countdown_days` before the holiday,
+    avoiding repetition on day `0` when `schedule` already announces the holiday).
+    """
     cfg = config.get("countdown", {}) or {}
     base_window = int(default_window if default_window is not None else cfg.get("window_days", 30))
     upcoming: list[tuple[int, dict]] = []
+    seen_keys: set[tuple[dt.date, str]] = set()
+
     for ev in cfg.get("events", []) or []:
         if not isinstance(ev, dict) or not ev.get("date"):
             continue
@@ -50,12 +57,44 @@ def active_events(config: dict[str, Any], today: dt.date,
             h = get_holiday(str(ev["date"]), config)
             merged = dict(ev)
             if h is not None:
-                merged.setdefault("name", h.name)
                 if not merged.get("name"):
                     merged["name"] = h.name
                 if not merged.get("name_gen"):
                     merged["name_gen"] = h.name_gen
+            seen_keys.add((d, str(merged.get("name", "")).strip().lower()))
             upcoming.append((days, merged))
+
+    sched_holidays = (config.get("schedule") or {}).get("holidays") or []
+    for entry in sched_holidays:
+        if not isinstance(entry, dict) or entry.get("enabled") is False:
+            continue
+        h_id = str(entry.get("id") or "").strip()
+        cd_days = int(entry.get("countdown_days") or 0)
+        if not h_id or cd_days <= 0:
+            continue
+        try:
+            d = next_occurrence(h_id, today, config)
+        except (ValueError, TypeError):
+            continue
+        if d is None:
+            continue
+        days = (d - today).days
+        if not (1 <= days <= cd_days):
+            continue
+        h = get_holiday(h_id, config)
+        if h is None:
+            continue
+        key = (d, h.name.strip().lower())
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        upcoming.append((days, {
+            "date": h_id,
+            "name": h.name,
+            "name_gen": h.name_gen,
+            "countdown_days": cd_days,
+        }))
+
     upcoming.sort(key=lambda x: x[0])
     return upcoming
 

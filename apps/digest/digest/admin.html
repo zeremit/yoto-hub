@@ -68,7 +68,7 @@
   .hol-chip{padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--in);color:var(--muted);cursor:pointer;font-size:12px;font-weight:600}
   .hol-chip.active{border-color:var(--accent);background:rgba(56,189,248,.16);color:#bae6fd}
   .hol-group-title{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:10px 0 6px}
-  .hol-row{display:grid;grid-template-columns:minmax(220px,1.5fr) auto 1fr 86px;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--in);margin-bottom:6px}
+  .hol-row{display:grid;grid-template-columns:minmax(210px,1.4fr) auto 1fr 1fr 88px;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--in);margin-bottom:6px}
   .hol-row.off{opacity:.8}
   .hol-main{display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:0}
   .hol-main input[type=checkbox]{width:auto;margin-top:3px}
@@ -330,6 +330,7 @@ const I18N = {
     hol_all: "Все",
     hol_day_off: "Выходной",
     hol_title_ph: "Своё название (необяз.)",
+    hol_cd_ph: "Отсчёт дн.",
     countdown_card: "Обратный отсчёт (countdown)",
     btn_add_cd: "+ Добавить отсчёт",
     cd_default_win: "Окно по умолчанию (дней):",
@@ -414,6 +415,7 @@ const I18N = {
     hol_all: "All",
     hol_day_off: "Day off",
     hol_title_ph: "Custom title (optional)",
+    hol_cd_ph: "Countdown d.",
     countdown_card: "Countdowns (countdown)",
     btn_add_cd: "+ Add countdown",
     cd_default_win: "Default window (days):",
@@ -894,8 +896,9 @@ function refreshHolidayI18n() {
       row.querySelector(".hol-title").placeholder = h.default_title || t("hol_title_ph");
     }
     row.querySelector(".hol-dayoff-lbl").textContent = t("hol_day_off");
-    row.querySelector(".hol-notify").placeholder = t("ph_notify");
-    row.querySelector(".hol-notify").title = t("ph_notify");
+    row.querySelector(".hol-note").placeholder = t("ph_note");
+    row.querySelector(".hol-cd").placeholder = t("hol_cd_ph");
+    row.querySelector(".hol-cd").title = t("hol_cd_ph");
   });
   if (DATA) renderHolidayDatalist(DATA.holiday_catalog || []);
 }
@@ -969,7 +972,8 @@ function renderHolidays(sched, catalog) {
       const enabled = Boolean(cfg && cfg.enabled !== false);
       const dayOff = cfg && "day_off" in cfg ? Boolean(cfg.day_off) : Boolean(h.default_day_off);
       const customTitle = (cfg && cfg.title) || "";
-      const notify = cfg && cfg.notify_days ? Number(cfg.notify_days) : "";
+      const customNote = (cfg && cfg.note) || "";
+      const cdVal = cfg && cfg.countdown_days ? Number(cfg.countdown_days) : (cfg && cfg.notify_days ? Number(cfg.notify_days) : "");
       const row = document.createElement("div");
       row.className = "hol-row" + (enabled ? "" : " off");
       row.dataset.id = h.id;
@@ -982,7 +986,8 @@ function renderHolidays(sched, catalog) {
         </label>
         <label class="hol-dayoff"><input class="hol-dayoff-chk" type="checkbox" ${dayOff ? "checked" : ""}> <span class="hol-dayoff-lbl">${t("hol_day_off")}</span></label>
         <input class="hol-title" placeholder="${(h.default_title || t("hol_title_ph")).replace(/"/g,'&quot;')}" value="${customTitle.replace(/"/g,'&quot;')}">
-        <input class="hol-notify" type="number" min="0" max="90" title="${t("ph_notify")}" placeholder="${t("ph_notify")}" value="${notify}">`;
+        <input class="hol-note" placeholder="${t("ph_note")}" value="${customNote.replace(/"/g,'&quot;')}">
+        <input class="hol-cd" type="number" min="0" max="90" title="${t("hol_cd_ph")}" placeholder="${t("hol_cd_ph")}" value="${cdVal}">`;
       const enChk = row.querySelector(".hol-en");
       enChk.onchange = () => row.classList.toggle("off", !enChk.checked);
       wrap.appendChild(row);
@@ -1134,9 +1139,11 @@ function collectSchedSections() {
       day_off: row.querySelector(".hol-dayoff-chk").checked,
     };
     const title = row.querySelector(".hol-title").value.trim();
-    const notify = Number(row.querySelector(".hol-notify").value);
+    const note = row.querySelector(".hol-note").value.trim();
+    const cdDays = Number(row.querySelector(".hol-cd").value);
     if (title) item.title = title;
-    if (notify > 0) item.notify_days = notify;
+    if (note) item.note = note;
+    if (cdDays > 0) item.countdown_days = cdDays;
     holidays.push(item);
   });
   const countdown = {

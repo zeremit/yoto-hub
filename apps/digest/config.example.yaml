@@ -140,11 +140,12 @@ schedule:
   #   - id: "polish:trzech_kroli"
   #     enabled: true
   #     day_off: true
-  #     notify_days: 3
+  #     countdown_days: 7
   #   - id: "catholic:boze_cialo"
   #     enabled: true
   #     day_off: true
-  #     notify_days: 2
+  #     note: "Поедем гулять на целый день!"
+  #     countdown_days: 3
 
 # holidays:
 #   providers: ["my_pkg:CustomTradition"]

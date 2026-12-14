@@ -122,6 +122,7 @@ def _validate_section(section: str, data: Any, config: dict[str, Any] | None = N
                 if get_holiday(h_id, config) is None:
                     raise HTTPException(status_code=422, detail=f"Unknown holiday id in schedule.holidays[{idx}]: {h_id}")
                 _validate_non_negative_int(item.get("notify_days"), f"schedule.holidays[{idx}].notify_days")
+                _validate_non_negative_int(item.get("countdown_days"), f"schedule.holidays[{idx}].countdown_days")
     elif section == "holidays":
         if not isinstance(data, dict):
             raise HTTPException(status_code=422, detail="holidays must be an object")

@@ -326,7 +326,13 @@ def test_movable_holidays_in_schedule_and_countdown():
         "schedule": {
             "weekly": {"thursday": [{"time": "08:30", "title": "садик"}]},
             "holidays": [
-                {"id": "catholic:boze_cialo", "enabled": True, "day_off": True, "notify_days": 3},
+                {
+                    "id": "catholic:boze_cialo",
+                    "enabled": True,
+                    "day_off": True,
+                    "note": "Едем к бабушке!",
+                    "countdown_days": 5,
+                },
             ],
         },
         "countdown": {
@@ -337,15 +343,16 @@ def test_movable_holidays_in_schedule_and_countdown():
             ],
         },
     }
-    # Thursday 2026-06-04 is Boze Cialo: day_off replaces regular kindergarten
+    # Thursday 2026-06-04 is Boze Cialo: day_off replaces regular kindergarten, speaks note, and countdown does not duplicate day 0
     ctx_bc = make_ctx(dt.date(2026, 6, 4), cfg)
     assert has_kindergarten(ctx_bc) is False
     bc_text = " ".join(s.text for s in schedule(ctx_bc, {}))
-    assert "садика нет" in bc_text and "Божьего Тела" in bc_text
+    assert "садика нет" in bc_text and "Божьего Тела" in bc_text and "Едем к бабушке!" in bc_text
+    assert countdown(ctx_bc, {}) == []
 
-    # 2026-06-02 (2 days before Boze Cialo): advance notice fires ("Послезавтра")
-    notice_text = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 6, 2), cfg), {}))
-    assert "Послезавтра" in notice_text and "Божьего Тела" in notice_text
+    # 2026-06-02 (2 days before Boze Cialo): holiday countdown_days fires in countdown block cleanly
+    cd_bc = " ".join(s.text for s in countdown(make_ctx(dt.date(2026, 6, 2), cfg), {}))
+    assert "До праздника Божьего Тела осталось два дня." == cd_bc
 
     # Countdown before Easter 2026-04-05 (Catholic) and 2026-04-12 (Orthodox)
     cd_text = " ".join(s.text for s in countdown(make_ctx(dt.date(2026, 4, 2), cfg), {}))

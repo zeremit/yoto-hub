@@ -76,6 +76,7 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     # Admin HTML exposes holidays checklist, URL-hash tabs, uniform dd/MM/yyyy formatting, and safe transcript box
     html = client.get("/admin").text
     assert 'id="holidaysEditor"' in html
+    assert 'hol-note' in html and 'hol-cd' in html
     assert 'TAB_TO_HASH' in html
     assert 'fmtDateTime' in html
     assert 'type="date"' not in html
@@ -98,7 +99,7 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
         "schedule": {
             "weekly": {"monday": [{"time": "18:00", "title": "шахматы"}]},
             "dates": {"24/12/2026": [{"title": "гости"}]},
-            "holidays": [{"id": "polish:trzech_kroli", "enabled": True, "day_off": True, "notify_days": 3}],
+            "holidays": [{"id": "polish:trzech_kroli", "enabled": True, "day_off": True, "note": "Едем гулять!", "countdown_days": 7}],
         },
         "countdown": {
             "window_days": 30,
@@ -112,6 +113,8 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     assert "monday" in r.store.load()["schedule"]["weekly"]
     assert "2026-12-24" in r.store.load()["schedule"]["dates"]
     assert r.store.load()["schedule"]["holidays"][0]["id"] == "polish:trzech_kroli"
+    assert r.store.load()["schedule"]["holidays"][0]["note"] == "Едем гулять!"
+    assert r.store.load()["schedule"]["holidays"][0]["countdown_days"] == 7
     assert r.store.load()["countdown"]["events"][0]["window_days"] == 14
 
     # Invalid dayparts time, invalid countdown date, bad schedule.dates, and unknown holiday ID -> 422
