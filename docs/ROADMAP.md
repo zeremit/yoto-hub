@@ -22,4 +22,5 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 - [ ] **voices** — Telegram bot: voice messages from relatives appear on a card.
 - [ ] Calendar source (Google / Synology / iCloud via iCal URL) shared by morning & evening.
 - [ ] Multi-language support beyond `ru` + `pl` (e.g. `en` voices & word-of-the-day blocks).
+- [ ] Shared **SQLite** persistence & parent web-auth helpers in `libs/yoto_common` (for admin UIs, `remote` listening stats, `voices` queue).
 - [ ] Custom 16×16 pixel icons for cards.

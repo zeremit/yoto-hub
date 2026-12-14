@@ -21,6 +21,9 @@
   - derive `tts.warm_up(langs)` from config instead of hardcoded `["ru", "pl"]`;
   - allow configured `lang` tags in `LLMWriter` validation + add `en` voice defaults for Piper/Google.
 - [ ] Calendar source for one-off events (iCal URL: Google / Synology / iCloud)
+- [ ] **Admin UI with auth & pluggable `ConfigStore` (YAML + SQLite):**
+  - extract `ConfigStore` (`load()`, `version()`, `save()`) from `service.py` / `scheduler.py` (replacing raw `config_mtime`) so schedule, countdowns, and words/riddles can move to SQLite (or a hybrid YAML + SQLite store) while secrets stay in `.env`;
+  - mobile-friendly parents' web UI (`/morning/admin`) protected by login + signed cookie (or separate subdomain with NPM Access List).
 - [ ] Auto-play at wake-up time without a card (Yoto MQTT command) — may live in `remote`
 - [ ] Custom 16×16 card icon
 - [ ] Periodic cleanup of old files in `data/morning/tts-cache/` and `text-cache/`
