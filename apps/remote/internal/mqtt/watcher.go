@@ -277,18 +277,21 @@ func (w *Watcher) connectDevice(d apiDevice, token string, dropCh chan<- error) 
 		SetClientID("DASH" + d.DeviceID).
 		SetUsername(d.DeviceID + "?x-amz-customauthorizer-name=PublicJWTAuthorizer").
 		SetPassword(token).
-		SetKeepAlive(300 * time.Second).
+		SetKeepAlive(45 * time.Second).
+		SetPingTimeout(15 * time.Second).
 		SetAutoReconnect(false).
 		SetTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12})
 
 	devID := d.DeviceID
 	opts.SetOnConnectHandler(func(c paho.Client) {
-		for _, sub := range []string{
-			fmt.Sprintf("device/%s/data/events", devID),
-			fmt.Sprintf("device/%s/data/status", devID),
-			fmt.Sprintf("device/%s/response", devID),
-		} {
-			c.Subscribe(sub, 0, nil)
+		topics := map[string]byte{
+			fmt.Sprintf("device/%s/data/events", devID): 0,
+			fmt.Sprintf("device/%s/data/status", devID): 0,
+			fmt.Sprintf("device/%s/response", devID):    0,
+		}
+		tok := c.SubscribeMultiple(topics, nil)
+		if tok.Wait() && tok.Error() != nil {
+			log.Printf("MQTT subscribe failed for %s: %v", devID, tok.Error())
 		}
 	})
 	opts.SetConnectionLostHandler(func(_ paho.Client, err error) {
