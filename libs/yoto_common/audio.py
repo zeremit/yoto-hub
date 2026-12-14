@@ -68,6 +68,9 @@ def render_mp3(segments: list[Segment], tts: TTSProvider, out_path: Path, work_d
         filters.append(f"[{i}:a]{chain}[a{i}]")
         labels.append(f"[a{i}]")
 
+    spoken = [(seg.text, seg.lang) for seg in segments if not seg.audio_file and seg.text.strip()]
+    wavs = tts.synthesize_many(spoken)
+
     if lead_in > 0:
         add(silence(work_dir, lead_in))
     for seg in segments:
@@ -80,7 +83,7 @@ def render_mp3(segments: list[Segment], tts: TTSProvider, out_path: Path, work_d
                 extra.append(f"volume={seg.volume}")
             add(seg.audio_file, ",".join(extra))
         elif seg.text.strip():
-            add(tts.synthesize(seg.text, seg.lang))
+            add(wavs[(seg.text, seg.lang)])
         else:
             continue
         if seg.pause > 0:

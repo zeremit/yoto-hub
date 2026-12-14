@@ -17,7 +17,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 from abc import ABC, abstractmethod
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -33,12 +35,17 @@ class TTSProvider(ABC):
     """Writes a WAV file for (text, lang). Results are cached on disk by content."""
 
     name = "base"
+    default_concurrency = 1
 
     def __init__(self, options: dict[str, Any], work_dir: Path):
         self.options = options
         self.work_dir = work_dir
         self.cache_dir = work_dir / "tts-cache" / self.name
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+
+    def concurrency(self) -> int:
+        raw = self.options.get("concurrency", self.default_concurrency)
+        return max(1, int(raw))
 
     def voice_id(self, lang: str) -> str:
         """Part of the cache key: whatever defines how the voice sounds."""
@@ -55,12 +62,35 @@ class TTSProvider(ABC):
     def synthesize(self, text: str, lang: str) -> Path:
         out = self.cache_dir / f"{self.cache_key(text, lang)}.wav"
         if not out.exists():
-            tmp = out.with_suffix(".tmp.wav")
-            self._synthesize(text, lang, tmp)
-            tmp.replace(out)
+            tmp = out.with_name(f"{out.stem}.{os.getpid()}.{threading.get_ident()}.tmp.wav")
+            try:
+                self._synthesize(text, lang, tmp)
+                tmp.replace(out)
+            finally:
+                tmp.unlink(missing_ok=True)
         else:
             os.utime(out, None)
         return out
+
+    def synthesize_many(self, items: list[tuple[str, str]]) -> dict[tuple[str, str], Path]:
+        """Synthesize unique `(text, lang)` pairs using up to `concurrency()` queued workers."""
+        unique = list(dict.fromkeys(items))
+        if not unique:
+            return {}
+        workers = min(self.concurrency(), len(unique))
+        if workers <= 1:
+            return {item: self.synthesize(*item) for item in unique}
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"tts-{self.name}") as pool:
+            futures = {pool.submit(self.synthesize, *item): item for item in unique}
+            out: dict[tuple[str, str], Path] = {}
+            try:
+                for fut in as_completed(futures):
+                    out[futures[fut]] = fut.result()
+            except Exception:
+                for fut in futures:
+                    fut.cancel()
+                raise
+            return out
 
     def warm_up(self, langs: list[str]) -> None:
         """Optional: load models ahead of time."""

@@ -71,6 +71,7 @@ tts:
       ru: ru-RU-Wavenet-A       # female: A, C, E | male: B, D
       pl: pl-PL-Wavenet-F       # female: F | male: G (A–D were retired by Google)
     speaking_rate: 0.95
+    concurrency: 4              # parallel TTS workers (default 4 for google, 1 for piper)
 
 audio:
   bitrate: 128k

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 from pathlib import Path
+from typing import Any, Optional
 
 import httpx
 
@@ -26,6 +27,11 @@ URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 
 class GoogleTTS(TTSProvider):
     name = "google"
+    default_concurrency = 4
+
+    def __init__(self, options: dict[str, Any], work_dir: Path, http: Optional[httpx.Client] = None):
+        super().__init__(options, work_dir)
+        self._http = http or httpx.Client(timeout=30)
 
     def voice_id(self, lang: str) -> str:
         return {**DEFAULT_VOICES, **(self.options.get("voices") or {})}[lang]
@@ -49,7 +55,7 @@ class GoogleTTS(TTSProvider):
         }
         retries = int(self.options.get("retries", 3))
         r = request_with_retry(
-            lambda: httpx.post(URL, params={"key": api_key}, json=body, timeout=30),
+            lambda: self._http.post(URL, params={"key": api_key}, json=body, timeout=30),
             retries=retries,
             label=f"GoogleTTS ({voice})",
         )

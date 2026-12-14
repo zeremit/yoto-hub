@@ -112,19 +112,52 @@ def test_segments_to_text():
 def test_google_tts_retries_503(tmp_path, monkeypatch):
     import base64
     import httpx
+    from yoto_common.tts.google import GoogleTTS
 
     monkeypatch.setattr("time.sleep", lambda _: None)
     calls = {"n": 0}
 
-    def fake_post(url, *, params=None, json=None, timeout=None):
+    def handler(req: httpx.Request) -> httpx.Response:
         calls["n"] += 1
-        req = httpx.Request("POST", url)
         if calls["n"] < 2:
-            return httpx.Response(503, request=req, text="busy")
-        return httpx.Response(200, request=req, json={"audioContent": base64.b64encode(b"WAVDATA").decode()})
+            return httpx.Response(503, text="busy")
+        return httpx.Response(200, json={"audioContent": base64.b64encode(b"WAVDATA").decode()})
 
-    monkeypatch.setattr(httpx, "post", fake_post)
-    p = create_provider({"provider": "google", "google": {"api_key": "k"}}, tmp_path)
+    p = GoogleTTS({"api_key": "k"}, tmp_path, http=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert p.concurrency() == 4
     out = p.synthesize("Привет", "ru")
     assert calls["n"] == 2
     assert out.read_bytes() == b"WAVDATA"
+
+
+def test_synthesize_many_queues_fixed_pool_and_deduplicates(tmp_path):
+    import threading
+
+    class SlowTTS(TTSProvider):
+        name = "slow"
+        default_concurrency = 4
+
+        def __init__(self, options, work_dir):
+            super().__init__(options, work_dir)
+            self.lock = threading.Lock()
+            self.active = 0
+            self.peak = 0
+            self.calls = 0
+
+        def _synthesize(self, text, lang, out_path):
+            with self.lock:
+                self.calls += 1
+                self.active += 1
+                self.peak = max(self.peak, self.active)
+            time.sleep(0.02)
+            with self.lock:
+                self.active -= 1
+            out_path.write_bytes(text.encode())
+
+    p = SlowTTS({"concurrency": 4}, tmp_path)
+    items = [(f"phrase-{i}", "ru") for i in range(10)] + [("phrase-0", "ru"), ("phrase-1", "ru")]
+    res = p.synthesize_many(items)
+    assert len(res) == 10
+    assert p.calls == 10
+    assert 1 <= p.peak <= 4
+    assert CountingTTS({}, tmp_path).concurrency() == 1
