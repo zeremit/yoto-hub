@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,8 @@ class TTSProvider(ABC):
             tmp = out.with_suffix(".tmp.wav")
             self._synthesize(text, lang, tmp)
             tmp.replace(out)
+        else:
+            os.utime(out, None)
         return out
 
     def warm_up(self, langs: list[str]) -> None:

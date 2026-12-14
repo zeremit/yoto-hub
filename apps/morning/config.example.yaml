@@ -28,6 +28,7 @@ render:
   outside_window_minutes: 60    # daytime weather checks (10:00..22:00); 0 disables
   daytime_end: "22:00"
   stale_behavior: fallback      # fallback | yesterday — what to serve if today's episode isn't ready
+  cache_days: 14                # delete tts-cache / text-cache files unused for N days (0 disables)
 
 fallback:
   text: "Привет, Тима! Выпуск ещё готовится. Приложи карточку через минутку!"

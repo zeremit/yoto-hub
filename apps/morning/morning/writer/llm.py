@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Any, Optional
@@ -172,6 +173,7 @@ class LLMWriter(TextWriter):
             try:
                 segs = _parse_segments(cache_file.read_text("utf-8"), expect_pl,
                                        min_chars, max_chars, min_segments)
+                os.utime(cache_file, None)
                 return segs, "cache"
             except Exception:
                 pass

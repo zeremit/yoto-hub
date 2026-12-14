@@ -1,8 +1,11 @@
+import os
+import time
 import wave
 from pathlib import Path
 
 import pytest
 
+from yoto_common import prune_old_files
 from yoto_common.audio import Segment, segments_to_text, silence
 from yoto_common.tts import BUILTIN, TTSProvider, create_provider
 from yoto_common.tts.piper import voice_url
@@ -45,6 +48,39 @@ def test_cache_reuses_files(tmp_path):
     assert a == b and a != c
     assert CountingTTS.calls == 2
     assert a.exists()
+
+
+def test_cache_hit_refreshes_mtime(tmp_path):
+    p = CountingTTS({}, tmp_path)
+    wav = p.synthesize("привет", "ru")
+    old_ts = time.time() - 20 * 86400
+    os.utime(wav, (old_ts, old_ts))
+    p.synthesize("привет", "ru")
+    assert wav.stat().st_mtime > old_ts + 86400
+
+
+def test_prune_old_files(tmp_path):
+    sub = tmp_path / "google"
+    sub.mkdir()
+    old_wav = sub / "old.wav"
+    fresh_wav = sub / "fresh.wav"
+    old_other = sub / "keep.txt"
+    for p in (old_wav, fresh_wav, old_other):
+        p.write_bytes(b"x")
+    now = 1_800_000_000.0
+    old_ts = now - 15 * 86400
+    fresh_ts = now - 2 * 86400
+    os.utime(old_wav, (old_ts, old_ts))
+    os.utime(old_other, (old_ts, old_ts))
+    os.utime(fresh_wav, (fresh_ts, fresh_ts))
+
+    assert prune_old_files(tmp_path, 0, suffixes=(".wav",), now_ts=now) == 0
+    assert old_wav.exists()
+
+    assert prune_old_files(tmp_path, 14, suffixes=(".wav",), now_ts=now) == 1
+    assert not old_wav.exists()
+    assert fresh_wav.exists()
+    assert old_other.exists()
 
 
 def test_cache_key_depends_on_voice_settings(tmp_path):

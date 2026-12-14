@@ -30,6 +30,7 @@ class RenderCfg:
     outside_window_minutes: int = 60  # daytime weather check (10:00..daytime_end); 0 disables
     daytime_end: dt.time = dt.time(22, 0)
     stale_behavior: str = "fallback"  # fallback | yesterday
+    cache_days: int = 14  # delete tts-cache / text-cache files unused for N days (0 disables)
 
     @classmethod
     def from_config(cls, config: dict[str, Any]) -> "RenderCfg":
@@ -44,6 +45,7 @@ class RenderCfg:
             outside_window_minutes=int(r.get("outside_window_minutes", d.outside_window_minutes)),
             daytime_end=parse_hhmm(r["daytime_end"]) if "daytime_end" in r else d.daytime_end,
             stale_behavior=str(r.get("stale_behavior", d.stale_behavior)),
+            cache_days=int(r.get("cache_days", d.cache_days)),
         )
 
 

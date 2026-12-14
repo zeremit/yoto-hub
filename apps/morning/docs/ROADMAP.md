@@ -6,6 +6,7 @@
 - [x] Pre-render scheduling + instant serving + fallback (ADR 0003)
 - [x] Pluggable text writer (`local` templates default, optional `llm` with automatic fallback; ADR 0004)
 - [x] Daypart-aware digest (`morning` / `day` / `evening` / `night` tomorrow-plan mode, `/{token}/state`, independent weather LLM cache; ADR 0005)
+- [x] Automatic daily cleanup of unused `tts-cache/` and `text-cache/` files (`render.cache_days`, refreshes `mtime` on cache hits)
 - [x] Tests: blocks, scheduler, writer, API
 
 ## Next
@@ -37,4 +38,3 @@
 - [ ] **Dynamic 16×16 weather & temperature icon on the player screen:**
   - generate 16×16 RGBA PNG (`iconUrl16x16`) or short 2–8 frame animated GIFs (sun, rain, snow, moon + 3×5 pixel temperature alternating frames) and test compatibility on the 1st-gen player;
   - support uploading icons via Yoto API (`autoConvert=false` for GIFs) and/or serving live `/{token}/icon.png`.
-- [ ] Periodic cleanup of old files in `data/morning/tts-cache/` and `text-cache/`

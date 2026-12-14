@@ -1,4 +1,6 @@
 import datetime as dt
+import os
+import time
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -110,3 +112,29 @@ def test_short_token_refuses_to_start(tmp_path):
     with pytest.raises(RuntimeError):
         with TestClient(app):
             pass
+
+
+def test_prune_cache_cleans_old_tts_and_text_cache(env):
+    _, r = env
+    tts_dir = r.settings.data_dir / "tts-cache" / "google"
+    text_dir = r.settings.data_dir / "text-cache"
+    tts_dir.mkdir(parents=True)
+    text_dir.mkdir(parents=True)
+
+    old_wav = tts_dir / "old.wav"
+    fresh_wav = tts_dir / "fresh.wav"
+    old_json = text_dir / "old.json"
+    fresh_json = text_dir / "fresh.json"
+    for p in (old_wav, fresh_wav, old_json, fresh_json):
+        p.write_text("x", encoding="utf-8")
+
+    old_ts = time.time() - 20 * 86400
+    os.utime(old_wav, (old_ts, old_ts))
+    os.utime(old_json, (old_ts, old_ts))
+
+    assert r.prune_cache({"render": {"cache_days": 0}}) == 0
+    assert old_wav.exists() and old_json.exists()
+
+    assert r.prune_cache({"render": {"cache_days": 14}}) == 2
+    assert not old_wav.exists() and not old_json.exists()
+    assert fresh_wav.exists() and fresh_json.exists()

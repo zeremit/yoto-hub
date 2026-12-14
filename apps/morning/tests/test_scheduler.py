@@ -28,6 +28,7 @@ def test_config_parsing():
         "outside_window_minutes": 45,
         "daytime_end": "21:30",
         "stale_behavior": "yesterday",
+        "cache_days": 30,
     }})
     assert cfg.daily_at == dt.time(5, 0)
     assert cfg.window_start == dt.time(6, 30)
@@ -36,6 +37,7 @@ def test_config_parsing():
     assert cfg.outside_window_minutes == 45
     assert cfg.daytime_end == dt.time(21, 30)
     assert cfg.stale_behavior == "yesterday"
+    assert cfg.cache_days == 30
 
 
 @pytest.mark.parametrize("now,last,mtime,exists,expected", [

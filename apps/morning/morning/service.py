@@ -22,6 +22,7 @@ from morning.config import load_config
 from morning.daypart import DaypartCfg, daypart_of, target_date_of
 from morning.episode import build_episode, fallback_segments, tz_of
 from morning.scheduler import RenderCfg, RenderMeta, choose_file, next_render_at, render_due
+from yoto_common import prune_old_files
 from yoto_common.audio import duration_seconds, render_mp3, segments_to_text
 from yoto_common.tts import TTSProvider, create_provider
 
@@ -62,6 +63,7 @@ class Renderer:
         self.last_error: Optional[str] = None
         self._tts: Optional[TTSProvider] = None
         self._tts_key: Optional[str] = None
+        self._last_pruned_date: Optional[dt.date] = None
 
     # --- config & helpers -------------------------------------------------
     def config(self) -> dict[str, Any]:
@@ -128,6 +130,9 @@ class Renderer:
                     schedule_key=skey,
                 )
                 meta.save(self.meta_path)
+                if self._last_pruned_date != now.date():
+                    self.prune_cache(config)
+                    self._last_pruned_date = now.date()
                 self.last_error = None
                 log.info("Episode rendered (%s/%s) in %.1fs", dp, reason, meta.render_seconds)
                 return meta
@@ -136,6 +141,15 @@ class Renderer:
                 raise
             finally:
                 self.rendering = False
+
+    def prune_cache(self, config: Optional[dict[str, Any]] = None) -> int:
+        """Delete tts-cache / text-cache files unused for `render.cache_days` days."""
+        days = RenderCfg.from_config(config if config is not None else self.config()).cache_days
+        removed = prune_old_files(self.settings.data_dir / "tts-cache", days, suffixes=(".wav",))
+        removed += prune_old_files(self.settings.data_dir / "text-cache", days, suffixes=(".json",))
+        if removed:
+            log.info("Pruned %d cached file(s) older than %d days", removed, days)
+        return removed
 
     def _save_state(self, extra: dict[str, Any]) -> None:
         tmp = self.state_path.with_suffix(".tmp")
