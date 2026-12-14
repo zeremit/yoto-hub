@@ -223,8 +223,8 @@ const BASE = window.location.pathname.replace(/\/+$/, "");
 document.getElementById("logoutForm").action = BASE + "/logout";
 
 const DAYS = [
-  ["mon","Понедельник"],["tue","Вторник"],["wed","Среда"],
-  ["thu","Четверг"],["fri","Пятница"],["sat","Суббота"],["sun","Воскресенье"]
+  ["monday","Понедельник"],["tuesday","Вторник"],["wednesday","Среда"],
+  ["thursday","Четверг"],["friday","Пятница"],["saturday","Суббота"],["sunday","Воскресенье"]
 ];
 let DATA = null;
 
@@ -354,7 +354,7 @@ function fillForms(d) {
 
   renderWeekly(cfg.schedule || {});
   document.getElementById("datesJson").value = JSON.stringify((cfg.schedule || {}).dates || {}, null, 2);
-  document.getElementById("countdownJson").value = JSON.stringify(cfg.countdown || [], null, 2);
+  document.getElementById("countdownJson").value = JSON.stringify(cfg.countdown || {}, null, 2);
 
   const dp = cfg.dayparts || {};
   document.getElementById("dpMorning").value = dp.morning || "05:00";
@@ -413,7 +413,7 @@ function renderWeekly(sched) {
   const box = document.getElementById("weeklyEditor");
   box.innerHTML = "";
   for (const [code, label] of DAYS) {
-    const items = weekly[code] || [];
+    const items = weekly[code] || weekly[code.slice(0, 3)] || [];
     const wrap = document.createElement("div");
     wrap.className = "sched-day";
     wrap.dataset.day = code;
@@ -498,7 +498,7 @@ function collectSchedSections() {
     weekly[code] = rows;
   });
   const dates = JSON.parse(document.getElementById("datesJson").value || "{}");
-  const countdown = JSON.parse(document.getElementById("countdownJson").value || "[]");
+  const countdown = JSON.parse(document.getElementById("countdownJson").value || "{}");
   return {
     schedule: {weekly, dates},
     countdown,
@@ -578,7 +578,7 @@ document.getElementById("btnSaveSched").onclick = async () => {
   try {
     await api("/api/config", {method: "POST", body: JSON.stringify({sections: collectSchedSections()})});
     await loadAll();
-    toast("Расписание сохранено");
+    toast("Расписание сохранено (выпуск обновляется в фоне)");
   } catch (e) { toast("Ошибка: " + e.message); }
 };
 

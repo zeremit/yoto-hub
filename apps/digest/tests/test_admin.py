@@ -83,6 +83,14 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     assert loaded["llm"]["gemini"]["model"] == "gemini-3.5-flash-lite"
     assert loaded["llm"]["gemini"]["api_key"] == "secret-key"
 
+    # Schedule weekday short aliases normalize cleanly, and countdown accepts dict config
+    sched_res = client.post("/admin/api/config", json={"sections": {
+        "schedule": {"weekly": {"mon": [{"time": "18:00", "title": "шахматы"}]}, "dates": {}},
+        "countdown": {"window_days": 30, "events": [{"name": "Новый год", "date": "01-01"}]},
+    }})
+    assert sched_res.status_code == 200
+    assert "monday" in r.store.load()["schedule"]["weekly"]
+
     # Invalid dayparts time -> 422
     bad = client.post("/admin/api/config", json={"section": "dayparts", "data": {"morning": "99:99"}})
     assert bad.status_code == 422
