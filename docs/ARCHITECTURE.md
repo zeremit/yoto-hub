@@ -22,9 +22,15 @@ flowchart LR
 ## Yoto integration
 - Cards are MYO playlists with one chapter and one track of `type: "stream"`, `format: "mp3"`,
   `trackUrl: <public HTTPS URL>`. Created with `tools/yoto_card.py` (ADR 0004).
-- Auth: OAuth Authorization Code + PKCE via a loopback redirect `http://127.0.0.1:8787/callback`;
-  scope `user:content:manage offline_access`. Tokens stored in `.yoto_tokens.json` (git-ignored).
-- Future (remote app): device control & events over MQTT (AWS IoT) with scope `family:devices:control`.
+- Auth: OAuth Authorization Code + PKCE via a loopback redirect `http://127.0.0.1:8787/callback`
+  (Public client on `yoto.dev`, no `client_secret`);
+  scopes `user:content:manage offline_access` (cards), plus `family:devices:view family:devices:control` (devices list & MQTT).
+  Tokens stored in `.yoto_tokens.json` (git-ignored).
+- Device discovery & MQTT (see ADR 0008):
+  - `GET https://api.yotoplay.com/device-v2/devices/mine` returns `devices[].deviceId` (requires `family:devices:view`).
+  - MQTT broker (AWS IoT Core, `eu-west-2`): `wss://aqrphjqbp3u2z-ats.iot.eu-west-2.amazonaws.com/mqtt` (port `443`,
+    username `{deviceId}?x-amz-customauthorizer-name=PublicJWTAuthorizer`, password = OAuth JWT `access_token`, `clientId = DASH{deviceId}`).
+  - Topics: `device/{deviceId}/data/events`, `device/{deviceId}/data/status`, `device/{deviceId}/response`.
 
 ## Shared library `libs/` (package `yoto_common`)
 | Module | Responsibility |

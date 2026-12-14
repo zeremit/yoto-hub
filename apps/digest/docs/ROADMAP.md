@@ -29,7 +29,7 @@
   - allow configured `lang` tags in `LLMWriter` validation + add `en` voice defaults for Piper/Google.
 - [ ] Calendar source for one-off events (iCal URL: Google / Synology / iCloud)
 - [ ] **Listening history & playback progress in SQLite (HTTP + Yoto MQTT `device/{deviceId}/data/events`):**
-  - combine HTTP stream fetches (`GET /{token}/episode.mp3`, separate from `/{token}/preview.mp3`) with live Yoto MQTT `playbackStatus`, `position`, and `trackLength` (verify 1st-gen player support and disable card resume so new renders start from `0s`);
+  - combine HTTP stream fetches (`GET /{token}/episode.mp3`, separate from `/{token}/preview.mp3`) with live Yoto MQTT `playbackStatus` (`playing`/`paused`/`stopped`), `trackTitle` (stream URL), and `eventUtc` deltas (`t_pause_or_stop - t_play_start`) — verified on real hardware (`v3e` / `v2.23.5`): `position`/`trackLength` are omitted on `type: "stream"` cards, so elapsed `eventUtc` sums measure active listening time cleanly;
   - record per-block timestamp offsets during `render_mp3` to know which blocks (weather, word, riddle) were actually heard vs cut short;
   - only skip/advance the riddle and switch `polish_word` to recap once those blocks were actually heard (so partial listens keep unheard blocks for next time);
   - when a digest is finished, optionally pre-render an immediate "repeat / no new news yet" variant (e.g. offer replay or bonus riddle/music instead of repeating the same news);

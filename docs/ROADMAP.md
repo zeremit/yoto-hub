@@ -6,9 +6,9 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 - [x] Monorepo structure, shared lib, gateway
 - [x] **digest** (formerly `morning`) active (see [apps/digest/docs/ROADMAP.md](../apps/digest/docs/ROADMAP.md))
 - [x] CI: tests + private images on GHCR (ADR 0006)
-- [ ] First deploy to the DS718+ with `deploy/docker-compose.yml`
-- [ ] Nginx Proxy Manager host `yoto.<domain>` -> gateway (ADR 0007)
-- [ ] Register app on yoto.dev, create the morning card, verify on the 1st-gen player
+- [x] First deploy to the DS718+ with `deploy/docker-compose.yml`
+- [x] Nginx Proxy Manager host `yoto.<domain>` -> gateway (ADR 0007)
+- [x] Register app on yoto.dev, create the morning card, verify streaming & MQTT on real player (ADR 0008)
 
 ## Next
 - [ ] **remote** — parents' remote control (candidate for Go, see ADR 0000):
