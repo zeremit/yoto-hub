@@ -86,9 +86,22 @@ def test_serialize_catalog_includes_all_three_traditions():
     traditions = {r["tradition"] for r in rows}
     ids = {r["id"] for r in rows}
     assert traditions == {"catholic", "orthodox", "polish"}
-    assert "polish:trzech_kroli" in ids
-    assert "catholic:boze_cialo" in ids
-    assert "orthodox:easter" in ids
+    assert {"polish:nowy_rok", "polish:trzech_kroli", "polish:sylwester", "catholic:boze_narodzenie", "catholic:boze_cialo", "orthodox:easter"} <= ids
+    assert "polish:boze_narodzenie" not in ids
     tk = next(r for r in rows if r["id"] == "polish:trzech_kroli")
     assert tk["next_date"] == "2027-01-06"
     assert tk["default_day_off"] is True
+    syl = next(r for r in rows if r["id"] == "polish:sylwester")
+    assert syl["next_date"] == "2026-12-31"
+    assert syl["default_day_off"] is False
+
+
+def test_slash_dd_mm_yyyy_and_dd_mm_date_specs():
+    assert H.resolve_date_for_year("24/12/2026", 2026) == dt.date(2026, 12, 24)
+    assert H.resolve_date_for_year("24/12/2026", 2027) is None
+    assert H.resolve_date_for_year("06/01", 2027) == dt.date(2027, 1, 6)
+    assert H.next_date_spec("15/03", dt.date(2026, 12, 14)) == dt.date(2027, 3, 15)
+    assert H.is_valid_date_spec("25/12/2026")
+    assert H.is_valid_date_spec("29/02")
+    assert not H.is_valid_date_spec("31/02")
+    assert not H.is_valid_date_spec("29/02/2026")

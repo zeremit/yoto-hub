@@ -14,7 +14,7 @@ from digest.daypart import parse_hhmm
 from digest.episode import tz_of
 from digest.service import Renderer
 from digest.store import ALLOWED_SECTIONS, _strip_secrets
-from yoto_common.holidays import get_holiday, is_valid_date_spec, serialize_catalog
+from yoto_common.holidays import get_holiday, is_valid_date_spec, parse_explicit_date, serialize_catalog
 from yoto_common.web_auth import AdminAuthConfig, read_session, require_session
 
 NO_CACHE = {"Cache-Control": "no-store, max-age=0"}
@@ -37,7 +37,7 @@ DEFAULT_MODELS = {
 def _validate_countdown_date(raw: Any, config: dict[str, Any] | None = None) -> str:
     s = str(raw or "").strip()
     if not is_valid_date_spec(s, config):
-        raise ValueError("expected MM-DD, YYYY-MM-DD, <tradition>:<slug>, or easter[±N]")
+        raise ValueError("expected dd/MM, dd/MM/yyyy, MM-DD, YYYY-MM-DD, <tradition>:<slug>, or easter[±N]")
     return s
 
 
@@ -97,6 +97,20 @@ def _validate_section(section: str, data: Any, config: dict[str, Any] | None = N
     elif section == "schedule":
         if not isinstance(data, dict):
             raise HTTPException(status_code=422, detail="schedule must be an object")
+        raw_dates = data.get("dates")
+        if raw_dates is not None:
+            if not isinstance(raw_dates, dict):
+                raise HTTPException(status_code=422, detail="schedule.dates must be an object")
+            normalized_dates: dict[str, Any] = {}
+            for raw_key, entry in raw_dates.items():
+                try:
+                    parsed = parse_explicit_date(str(raw_key))
+                except ValueError as e:
+                    raise HTTPException(status_code=422, detail=f"Invalid date in schedule.dates[{raw_key!r}]: {e}") from e
+                if parsed is None:
+                    raise HTTPException(status_code=422, detail=f"Invalid date in schedule.dates[{raw_key!r}]: expected dd/MM/yyyy or YYYY-MM-DD")
+                normalized_dates[parsed.isoformat()] = entry
+            data = {**data, "dates": normalized_dates}
         holidays = data.get("holidays")
         if holidays is not None:
             if not isinstance(holidays, list):

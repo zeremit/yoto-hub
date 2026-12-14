@@ -17,7 +17,9 @@ from yoto_common import import_object
 
 _OFFSET_RE = re.compile(r"^(easter|orthodox_easter)([+-]\d+)?$")
 _FULL_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_SLASH_FULL_DATE_RE = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
 _MONTH_DAY_RE = re.compile(r"^\d{2}-\d{2}$")
+_SLASH_DAY_MONTH_RE = re.compile(r"^(\d{2})/(\d{2})$")
 _HOLIDAY_ID_RE = re.compile(r"^[a-z0-9_]+:[a-z0-9_]+$")
 
 
@@ -184,6 +186,15 @@ class CatholicTradition(TraditionProvider):
                 default_day_off=True, rule="12-24",
                 resolver=_fixed(12, 24),
             ),
+            HolidayDef(
+                id=f"{t}:boze_narodzenie",
+                tradition=t, tradition_label_ru=ru, tradition_label_en=en,
+                name="Рождество", name_gen="Рождества",
+                label_ru="Католическое Рождество (Boże Narodzenie)",
+                label_en="Catholic Christmas (Boże Narodzenie)",
+                default_day_off=True, rule="12-25",
+                resolver=_fixed(12, 25),
+            ),
         ]
 
 
@@ -224,6 +235,15 @@ class PolishTradition(TraditionProvider):
     def holidays(self) -> Sequence[HolidayDef]:
         t, ru, en = self.tradition, self.label_ru, self.label_en
         return [
+            HolidayDef(
+                id=f"{t}:nowy_rok",
+                tradition=t, tradition_label_ru=ru, tradition_label_en=en,
+                name="Новый год", name_gen="Нового года",
+                label_ru="Новый год (Nowy Rok)",
+                label_en="New Year's Day (Nowy Rok)",
+                default_day_off=True, rule="01-01",
+                resolver=_fixed(1, 1),
+            ),
             HolidayDef(
                 id=f"{t}:trzech_kroli",
                 tradition=t, tradition_label_ru=ru, tradition_label_en=en,
@@ -279,13 +299,14 @@ class PolishTradition(TraditionProvider):
                 resolver=_fixed(11, 11),
             ),
             HolidayDef(
-                id=f"{t}:boze_narodzenie",
+                id=f"{t}:sylwester",
                 tradition=t, tradition_label_ru=ru, tradition_label_en=en,
-                name="Рождество", name_gen="Рождества",
-                label_ru="Рождество (Boże Narodzenie)",
-                label_en="Christmas Day (Boże Narodzenie)",
-                default_day_off=True, rule="12-25",
-                resolver=_fixed(12, 25),
+                name="Сильвестр", name_gen="Сильвестра",
+                label_ru="Канун Нового года / Сильвестр (Sylwester)",
+                label_en="New Year's Eve (Sylwester)",
+                default_day_off=False, rule="12-31",
+                resolver=_fixed(12, 31),
+                default_title="канун Нового года, Сильвестр",
             ),
         ]
 
@@ -365,18 +386,43 @@ def get_holiday(holiday_id: str, config_or_providers: Any = None) -> HolidayDef 
     return holiday_catalog(config_or_providers).get(str(holiday_id).strip())
 
 
+def parse_explicit_date(raw: str) -> dt.date | None:
+    """Parse an explicit date formatted as YYYY-MM-DD or dd/MM/yyyy."""
+    s = str(raw or "").strip()
+    if _FULL_DATE_RE.match(s):
+        return dt.date.fromisoformat(s)
+    m = _SLASH_FULL_DATE_RE.match(s)
+    if m:
+        day, month, year = map(int, m.groups())
+        return dt.date(year, month, day)
+    return None
+
+
+def _parse_month_day(s: str) -> tuple[int, int] | None:
+    if _MONTH_DAY_RE.match(s):
+        month, day = map(int, s.split("-"))
+        dt.date(2024, month, day)
+        return month, day
+    m = _SLASH_DAY_MONTH_RE.match(s)
+    if m:
+        day, month = map(int, m.groups())
+        dt.date(2024, month, day)
+        return month, day
+    return None
+
+
 def resolve_date_for_year(
     spec: str, year: int, config_or_providers: Any = None
 ) -> dt.date | None:
-    """Resolve ``spec`` within ``year``, returning ``None`` if a YYYY-MM-DD belongs to another year."""
+    """Resolve ``spec`` within ``year``, returning ``None`` if a fixed date belongs to another year."""
     s = str(spec).strip()
-    if _FULL_DATE_RE.match(s):
-        d = dt.date.fromisoformat(s)
-        return d if d.year == year else None
-    if _MONTH_DAY_RE.match(s):
-        m, day = map(int, s.split("-"))
+    explicit = parse_explicit_date(s)
+    if explicit is not None:
+        return explicit if explicit.year == year else None
+    md = _parse_month_day(s)
+    if md is not None:
         try:
-            return dt.date(year, m, day)
+            return dt.date(year, md[0], md[1])
         except ValueError:
             return None
     m = _OFFSET_RE.match(s)
@@ -393,10 +439,11 @@ def resolve_date_for_year(
 def next_date_spec(
     spec: str, today: dt.date, config_or_providers: Any = None
 ) -> dt.date | None:
-    """Return the next upcoming date (>= today, or past if one-off YYYY-MM-DD) for ``spec``."""
+    """Return the next upcoming date (>= today, or past if one-off explicit date) for ``spec``."""
     s = str(spec).strip()
-    if _FULL_DATE_RE.match(s):
-        return dt.date.fromisoformat(s)
+    explicit = parse_explicit_date(s)
+    if explicit is not None:
+        return explicit
     for y in range(today.year, today.year + 9):
         d = resolve_date_for_year(s, y, config_or_providers)
         if d is not None and d >= today:
@@ -405,23 +452,17 @@ def next_date_spec(
 
 
 def is_valid_date_spec(spec: str, config_or_providers: Any = None) -> bool:
-    """Validate YYYY-MM-DD, MM-DD, easter[±N], orthodox_easter[±N], or known <tradition>:<slug>."""
+    """Validate YYYY-MM-DD, dd/MM/yyyy, MM-DD, dd/MM, easter[±N], or known <tradition>:<slug>."""
     s = str(spec or "").strip()
     if not s:
         return False
-    if _FULL_DATE_RE.match(s):
-        try:
-            dt.date.fromisoformat(s)
+    try:
+        if parse_explicit_date(s) is not None:
             return True
-        except ValueError:
-            return False
-    if _MONTH_DAY_RE.match(s):
-        m, d = map(int, s.split("-"))
-        try:
-            dt.date(2024, m, d)  # leap year allows 02-29
+        if _parse_month_day(s) is not None:
             return True
-        except ValueError:
-            return False
+    except ValueError:
+        return False
     if _OFFSET_RE.match(s):
         return True
     if _HOLIDAY_ID_RE.match(s):

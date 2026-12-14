@@ -333,7 +333,7 @@ const I18N = {
     countdown_card: "Обратный отсчёт (countdown)",
     btn_add_cd: "+ Добавить отсчёт",
     cd_default_win: "Окно по умолчанию (дней):",
-    ph_cd_date: "MM-DD / YYYY-MM-DD / catholic:easter",
+    ph_cd_date: "dd/MM / dd/MM/yyyy / catholic:easter",
     ph_cd_name: "Название (Новый год)",
     ph_cd_gen: "Род. падеж (Нового года)",
     ph_cd_win: "За N дн.",
@@ -417,7 +417,7 @@ const I18N = {
     countdown_card: "Countdowns (countdown)",
     btn_add_cd: "+ Add countdown",
     cd_default_win: "Default window (days):",
-    ph_cd_date: "MM-DD / YYYY-MM-DD / catholic:easter",
+    ph_cd_date: "dd/MM / dd/MM/yyyy / catholic:easter",
     ph_cd_name: "Name (e.g. Новый год)",
     ph_cd_gen: "Genitive (e.g. Нового года)",
     ph_cd_win: "Window (days)",
@@ -465,6 +465,32 @@ let LAST_RENDERED_AT = null;
 let HOL_FILTER = "all";
 
 function t(key) { return (I18N[LANG] && I18N[LANG][key]) || I18N.ru[key] || key; }
+
+function fmtDate(raw) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw || "").trim());
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(raw || "");
+}
+
+function fmtDateTime(raw) {
+  const s = String(raw || "").trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2}:\d{2})/.exec(s);
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}` : s;
+}
+
+function toUiDate(raw) {
+  const s = String(raw || "").trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  m = /^(\d{2})-(\d{2})$/.exec(s);
+  if (m) return `${m[2]}/${m[1]}`;
+  return s;
+}
+
+function toIsoDate(raw) {
+  const s = String(raw || "").trim();
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : s;
+}
 
 function applyLang(lang) {
   LANG = I18N[lang] ? lang : "ru";
@@ -585,7 +611,7 @@ function renderStatus(d, forcePlayer = true) {
     ["main", wr.main || "—"],
     ["weather", wr.weather || "—"],
     ["TTS", (lr.tts && lr.tts.provider) || "—"],
-    [t("pill_render"), lr.rendered_at ? `${lr.rendered_at.slice(11,19)} (${lr.render_seconds}s)` : "—"],
+    [t("pill_render"), lr.rendered_at ? `${fmtDateTime(lr.rendered_at)} (${lr.render_seconds}s)` : "—"],
     [t("pill_duration"), lr.duration_seconds ? `${lr.duration_seconds}s` : "—"],
   ];
   document.getElementById("statusMeta").innerHTML = pills.map(
@@ -593,10 +619,10 @@ function renderStatus(d, forcePlayer = true) {
   ).join("");
 
   const errs = [];
-  if (st.last_error) errs.push(`Render error (${st.last_error_at || "?"}): ${st.last_error}`);
+  if (st.last_error) errs.push(`Render error (${st.last_error_at ? fmtDateTime(st.last_error_at) : "?"}): ${st.last_error}`);
   if (wr.errors) {
     for (const [k, v] of Object.entries(wr.errors)) {
-      const txt = typeof v === "object" ? `[${v.at || "?"}] ${v.message}` : v;
+      const txt = typeof v === "object" ? `[${v.at ? fmtDateTime(v.at) : "?"}] ${v.message}` : v;
       errs.push(`writer.${k}: ${txt}`);
     }
   }
@@ -811,7 +837,7 @@ function appendDateCard(dateStr = "", entry = []) {
   card.className = "sched-day date-card";
   card.innerHTML = `<div class="date-head">
       <div class="row">
-        <input class="di-date" type="date" value="${dateStr}" style="width:155px">
+        <input class="di-date" type="text" placeholder="dd/MM/yyyy" maxlength="10" value="${toUiDate(dateStr).replace(/"/g,'&quot;')}" style="width:130px">
         <label class="chk"><input class="di-replace" type="checkbox" ${replace ? "checked" : ""}> <span class="date-rep-lbl">${t("replace_day")}</span></label>
       </div>
       <div class="row">
@@ -847,7 +873,7 @@ function renderHolidayDatalist(catalog) {
   (catalog || []).forEach(h => {
     const opt = document.createElement("option");
     opt.value = h.id;
-    opt.label = `${LANG === "en" ? h.label_en : h.label_ru} (${h.next_date})`;
+    opt.label = `${LANG === "en" ? h.label_en : h.label_ru} (${fmtDate(h.next_date)})`;
     dl.appendChild(opt);
   });
 }
@@ -951,7 +977,7 @@ function renderHolidays(sched, catalog) {
           <input class="hol-en" type="checkbox" ${enabled ? "checked" : ""}>
           <div>
             <div class="hol-name">${(LANG === "en" ? h.label_en : h.label_ru)}</div>
-            <div class="hol-meta"><code>${h.id}</code> · ${h.next_date} · ${h.rule}</div>
+            <div class="hol-meta"><code>${h.id}</code> · ${fmtDate(h.next_date)} · ${h.rule}</div>
           </div>
         </label>
         <label class="hol-dayoff"><input class="hol-dayoff-chk" type="checkbox" ${dayOff ? "checked" : ""}> <span class="hol-dayoff-lbl">${t("hol_day_off")}</span></label>
@@ -976,7 +1002,7 @@ function appendCountdownRow(ev = {}) {
   }
   row.dataset.extra = JSON.stringify(extra);
   const win = ev.window_days !== undefined && ev.window_days !== null ? Number(ev.window_days) : "";
-  row.innerHTML = `<input class="cd-date" list="holidayIdList" placeholder="${t("ph_cd_date")}" value="${(ev.date || "").replace(/"/g,'&quot;')}">
+  row.innerHTML = `<input class="cd-date" list="holidayIdList" placeholder="${t("ph_cd_date")}" value="${toUiDate(ev.date || "").replace(/"/g,'&quot;')}">
     <input class="cd-name" placeholder="${t("ph_cd_name")}" value="${(ev.name || "").replace(/"/g,'&quot;')}">
     <input class="cd-gen" placeholder="${t("ph_cd_gen")}" value="${(ev.name_gen || "").replace(/"/g,'&quot;')}">
     <input class="cd-win" type="number" min="0" max="365" title="${t("ph_cd_win")}" placeholder="${t("ph_cd_win")}" value="${win}">
@@ -1061,7 +1087,7 @@ function collectSchedSections() {
   });
   const dates = {};
   document.querySelectorAll("#datesEditor .date-card").forEach(card => {
-    const day = card.querySelector(".di-date").value.trim();
+    const day = toIsoDate(card.querySelector(".di-date").value);
     if (!day) return;
     const rows = [];
     card.querySelectorAll(".date-item").forEach(r => {
