@@ -167,11 +167,12 @@ class LLMWriter(TextWriter):
 
     def _call_cached(self, system: str, prompt: str, cache_file: Optional[Path],
                      expect_pl: bool, min_chars: int, max_chars: int, min_segments: int,
-                     ctx: Context) -> list[Segment]:
+                     ctx: Context) -> tuple[list[Segment], str]:
         if cache_file is not None and cache_file.exists():
             try:
-                return _parse_segments(cache_file.read_text("utf-8"), expect_pl,
+                segs = _parse_segments(cache_file.read_text("utf-8"), expect_pl,
                                        min_chars, max_chars, min_segments)
+                return segs, "cache"
             except Exception:
                 pass
         llm = create_llm(self.config.get("llm") or {}, http=ctx.http)
@@ -182,7 +183,7 @@ class LLMWriter(TextWriter):
             tmp = cache_file.with_suffix(".tmp")
             tmp.write_text(json.dumps({"segments": payload}, ensure_ascii=False, indent=2), "utf-8")
             tmp.replace(cache_file)
-        return rewritten
+        return rewritten, "llm"
 
     def write(self, segments: list[Segment], ctx: Context,
               work_dir: Optional[Path] = None) -> list[Segment]:
@@ -198,7 +199,12 @@ class LLMWriter(TextWriter):
         llm_cfg = self.config.get("llm") or {}
         llm_provider = llm_cfg.get("provider", "gemini")
         llm_opts = llm_cfg.get(llm_provider, {}) if isinstance(llm_cfg.get(llm_provider), dict) else {}
-        model_id = llm_opts.get("model", "")
+        model_id = llm_opts.get("model") or ""
+        if not model_id:
+            try:
+                model_id = getattr(create_llm(llm_cfg, http=ctx.http), "default_model", "")
+            except Exception:
+                pass
         use_cache = bool(self.options.get("cache", True)) and work_dir is not None
 
         child = ctx.child
@@ -208,6 +214,8 @@ class LLMWriter(TextWriter):
 
         # 1. Main script (cached by date + daypart + style + remaining schedule/facts)
         main_out = main_in
+        main_status = "skipped"
+        main_error = None
         if main_in:
             main_facts = _format_facts(main_in)
             expect_pl = any(s.lang == "pl" for s in main_in)
@@ -225,14 +233,19 @@ class LLMWriter(TextWriter):
                 prompt += f"Дополнительно: {extra}\n"
             prompt += f"\nЧерновик ({ctx.today.isoformat()}, {dp}):\n{main_facts}"
             try:
-                main_out = self._call_cached(system, prompt, cache_file, expect_pl,
-                                             min_chars, max_chars, 3, ctx)
+                main_out, main_status = self._call_cached(
+                    system, prompt, cache_file, expect_pl, min_chars, max_chars, 3, ctx
+                )
             except Exception as e:
                 log.warning("LLM main writer failed (%s), falling back to local templates", e)
                 main_out = main_in
+                main_status = "fallback"
+                main_error = f"{type(e).__name__}: {e}"
 
         # 2. Weather (separate short call, cached by target_date + daypart + weather facts)
         weather_out = weather_in
+        weather_status = "skipped"
+        weather_error = None
         if weather_in and self.options.get("rewrite_weather", True):
             w_facts = _format_facts(weather_in)
             w_cache = self._cache_path(work_dir, [
@@ -243,10 +256,26 @@ class LLMWriter(TextWriter):
             )
             w_prompt = f"Исходная сводка погоды:\n{w_facts}"
             try:
-                weather_out = self._call_cached(w_system, w_prompt, w_cache, False,
-                                                15, 600, 1, ctx)
+                weather_out, weather_status = self._call_cached(
+                    w_system, w_prompt, w_cache, False, 15, 600, 1, ctx
+                )
             except Exception as e:
                 log.warning("LLM weather writer failed (%s), falling back to template weather", e)
                 weather_out = weather_in
+                weather_status = "fallback"
+                weather_error = f"{type(e).__name__}: {e}"
+
+        info: dict[str, Any] = {
+            "provider": "llm",
+            "llm_provider": llm_provider,
+            "model": model_id or None,
+            "style": style,
+            "main": main_status,
+            "weather": weather_status,
+            "fallback": main_status == "fallback" or weather_status == "fallback",
+        }
+        if main_error or weather_error:
+            info["errors"] = {k: v for k, v in (("main", main_error), ("weather", weather_error)) if v}
+        ctx.extra["writer"] = info
 
         return _merge_weather(main_out, weather_out)

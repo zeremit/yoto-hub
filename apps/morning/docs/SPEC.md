@@ -58,6 +58,6 @@ and a song (skipped at bedtime).
 |---|---|---|
 | GET/HEAD | `/{token}/episode.mp3` | Stream for the Yoto card |
 | GET | `/{token}/episode.txt` | Transcript of the current episode |
-| GET | `/{token}/state` | Current JSON state: `daypart`, `target_date`, `weather`, `schedule` (`completed`/`remaining`/`tomorrow`) |
+| GET | `/{token}/state` | Current JSON state: `serving`, `daypart`, `target_date`, `last_render` (`rendered_at`, `writer` incl. `fallback`, `tts`), `weather`, `schedule` |
 | GET | `/{token}/refresh` | Re-render now (waits), returns transcript |
 | GET | `/health` | Render status: `fresh`, `daypart`, `rendered_at`, `render_seconds`, `next_render`, … |

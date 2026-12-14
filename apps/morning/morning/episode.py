@@ -67,8 +67,13 @@ def build_episode(config: dict[str, Any], now: Optional[dt.datetime] = None,
         audio = [s for s in segments if s.audio_file]
         try:
             spoken = create_writer(config).write(spoken, ctx, work_dir=work_dir)
-        except Exception:
+        except Exception as e:
             log.exception("Text writer failed, falling back to local templates")
+            ctx.extra["writer"] = {
+                "provider": (config.get("writer") or {}).get("provider", "local"),
+                "fallback": True,
+                "error": f"{type(e).__name__}: {e}",
+            }
         return spoken + audio, ctx.extra
     finally:
         if own_http:

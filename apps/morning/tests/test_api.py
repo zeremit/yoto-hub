@@ -75,12 +75,32 @@ def test_health(env):
 
 
 def test_state_endpoint(env):
-    client, _ = env
+    client, r = env
     assert client.get("/wrong/state").status_code == 404
-    resp = client.get(f"/{TOKEN}/state")
-    assert resp.status_code == 200
-    body = resp.json()
+    empty = client.get(f"/{TOKEN}/state").json()
+    assert empty["serving"] is None and empty["last_render"] is None
+
+    # Stale episode + fallback ready -> state shows serving=fallback
+    write_episode(r, day_offset=-1)
+    r.fallback.write_bytes(b"FALLBACK")
+    stale = client.get(f"/{TOKEN}/state").json()
+    assert stale["serving"] == "fallback" and stale["last_render"]["fresh"] is False
+
+    # Fresh episode + saved writer/tts state
+    write_episode(r)
+    r._save_state({
+        "weather": {"mode": "current", "temp": 2.0},
+        "writer": {"provider": "llm", "llm_provider": "gemini", "model": "gemini-3.8-flash",
+                   "main": "llm", "weather": "cache", "fallback": False},
+        "tts": {"provider": "google", "voices": {"ru": "ru-RU-Wavenet-A", "pl": "pl-PL-Wavenet-F"}},
+    })
+    body = client.get(f"/{TOKEN}/state").json()
+    assert body["serving"] == "episode"
     assert body["daypart"] in {"morning", "day", "evening", "night"}
+    assert body["last_render"]["fresh"] is True
+    assert body["last_render"]["writer"]["fallback"] is False
+    assert body["last_render"]["writer"]["model"] == "gemini-3.8-flash"
+    assert body["last_render"]["tts"]["provider"] == "google"
     assert "schedule" in body and "completed" in body["schedule"] and "remaining" in body["schedule"]
 
 

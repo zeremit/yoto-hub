@@ -56,6 +56,7 @@ def test_default_writer_is_local():
     assert isinstance(w, LocalWriter)
     ctx = make_ctx(dt.date(2026, 12, 12), {})
     assert w.write(SAMPLE_SEGMENTS, ctx) == SAMPLE_SEGMENTS
+    assert ctx.extra["writer"] == {"provider": "local", "fallback": False}
 
 
 def test_llm_writer_splits_weather_and_caches_independently(tmp_path):
@@ -84,7 +85,10 @@ def test_llm_writer_splits_weather_and_caches_independently(tmp_path):
     w = create_writer(cfg)
 
     out1 = w.write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path)
+    assert ctx.extra["writer"]["main"] == "llm" and ctx.extra["writer"]["weather"] == "llm"
+    assert ctx.extra["writer"]["fallback"] is False
     out2 = w.write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path)
+    assert ctx.extra["writer"]["main"] == "cache" and ctx.extra["writer"]["weather"] == "cache"
     assert len(calls) == 2  # 1 main + 1 weather; second run hits both caches
     assert [s.text for s in out1] == [s.text for s in out2]
     assert "плюс два градуса" in out1[2].text
@@ -118,6 +122,10 @@ def test_llm_writer_independent_fallbacks(tmp_path):
     out = w.write(SAMPLE_SEGMENTS, ctx, work_dir=tmp_path)
     assert "переписанный основной" in out[0].text
     assert "плюс два градуса" in out[2].text  # template weather kept
+    assert ctx.extra["writer"]["main"] == "llm"
+    assert ctx.extra["writer"]["weather"] == "fallback"
+    assert ctx.extra["writer"]["fallback"] is True
+    assert "weather" in ctx.extra["writer"]["errors"]
 
     # Both fail / invalid outputs -> full fallback to SAMPLE_SEGMENTS
     for payload, st in [("not json", 200), ("", 500)]:

@@ -24,6 +24,7 @@ DEFAULT_MODEL = "gemini-3.8-flash"
 
 class GeminiLLM(LLMProvider):
     name = "gemini"
+    default_model = DEFAULT_MODEL
 
     def generate(self, system: str, prompt: str, json_mode: bool = False) -> str:
         api_key = self.options.get("api_key")

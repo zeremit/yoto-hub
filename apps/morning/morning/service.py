@@ -109,9 +109,14 @@ class Renderer:
                 dp = daypart_of(now, DaypartCfg.from_config(config))
                 skey = active_schedule_key(config, now)
                 segments, extra = build_episode(config, now, work_dir=self.settings.data_dir)
+                tts_provider = self.tts(config)
                 bitrate = (config.get("audio") or {}).get("bitrate", "128k")
-                render_mp3(segments, self.tts(config), self.episode, self.settings.data_dir, bitrate)
+                render_mp3(segments, tts_provider, self.episode, self.settings.data_dir, bitrate)
                 self.transcript.write_text(segments_to_text(segments), encoding="utf-8")
+                extra["tts"] = {
+                    "provider": tts_provider.name,
+                    "voices": {"ru": tts_provider.voice_id("ru"), "pl": tts_provider.voice_id("pl")},
+                }
                 self._save_state(extra)
                 meta = RenderMeta(
                     rendered_at=now.isoformat(timespec="seconds"),
@@ -194,6 +199,13 @@ class Renderer:
                              self.episode.exists(), self.fallback.exists())
         return {"episode": self.episode, "fallback": self.fallback}.get(choice or "")
 
+    def _is_fresh(self, meta: Optional[RenderMeta], now: dt.datetime, dp: str, skey: str) -> bool:
+        return bool(
+            meta and meta.date == now.date() and self.episode.exists()
+            and (not meta.daypart or meta.daypart == dp)
+            and (not meta.schedule_key or meta.schedule_key == skey)
+        )
+
     def state(self) -> dict[str, Any]:
         config = self.config()
         now = self.now(config)
@@ -207,6 +219,22 @@ class Renderer:
             cached_extra = json.loads(self.state_path.read_text("utf-8"))
         except (FileNotFoundError, ValueError):
             pass
+        meta = self.meta()
+        cfg = RenderCfg.from_config(config)
+        skey = active_schedule_key(config, now)
+        serving = choose_file(now.date(), meta, cfg, self.episode.exists(), self.fallback.exists())
+        last_render = None
+        if meta is not None:
+            last_render = {
+                "rendered_at": meta.rendered_at,
+                "render_seconds": meta.render_seconds,
+                "reason": meta.reason,
+                "daypart": meta.daypart or None,
+                "duration_seconds": meta.duration_seconds,
+                "fresh": self._is_fresh(meta, now, dp, skey),
+                "writer": cached_extra.get("writer"),
+                "tts": cached_extra.get("tts"),
+            }
         sched = {
             "mode": "tomorrow" if dp == "night" else "today",
             "completed": completed,
@@ -218,6 +246,9 @@ class Renderer:
             "now": now.isoformat(timespec="seconds"),
             "daypart": dp,
             "target_date": target.isoformat(),
+            "serving": serving,
+            "last_render": last_render,
+            "last_error": self.last_error,
             "weather": cached_extra.get("weather"),
             "schedule": sched,
         }
@@ -231,11 +262,7 @@ class Renderer:
         dp = daypart_of(now, dcfg)
         skey = active_schedule_key(config, now)
         nxt = next_render_at(now, meta, cfg, dcfg=dcfg, next_event=next_event_at(config, now))
-        fresh = bool(
-            meta and meta.date == now.date() and self.episode.exists()
-            and (not meta.daypart or meta.daypart == dp)
-            and (not meta.schedule_key or meta.schedule_key == skey)
-        )
+        fresh = self._is_fresh(meta, now, dp, skey)
         return {
             "ok": self.last_error is None,
             "rendering": self.rendering,

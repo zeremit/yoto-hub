@@ -24,6 +24,7 @@ DEFAULT_MODEL = "gpt-4o-mini"
 
 class OpenAILLM(LLMProvider):
     name = "openai"
+    default_model = DEFAULT_MODEL
 
     def generate(self, system: str, prompt: str, json_mode: bool = False) -> str:
         base_url = str(self.options.get("base_url") or DEFAULT_BASE_URL).rstrip("/")

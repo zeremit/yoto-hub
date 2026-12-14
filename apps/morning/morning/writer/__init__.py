@@ -42,6 +42,7 @@ class LocalWriter(TextWriter):
 
     def write(self, segments: list[Segment], ctx: Context,
               work_dir: Optional[Path] = None) -> list[Segment]:
+        ctx.extra["writer"] = {"provider": "local", "fallback": False}
         return segments
 
 
