@@ -14,14 +14,17 @@
   .wrap{max-width:960px;margin:0 auto;padding:16px}
   header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
   .title{font-size:18px;font-weight:700}
-  .user{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+  .user{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+  .lang{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .lang button{background:transparent;border:0;color:var(--muted);padding:4px 9px;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
+  .lang button.active{background:var(--accent);color:#0f172a}
   .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
   .tab{padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted);cursor:pointer;font-weight:600}
   .tab.active{background:var(--accent);color:#0f172a;border-color:var(--accent)}
   .panel{display:none}
   .panel.active{display:block}
   .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
-  .card h2{margin:0 0 12px;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .card h2{margin:0 0 12px;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
   label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
   input,select,textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--in);color:var(--text);font:inherit}
@@ -61,51 +64,55 @@
   <header>
     <div class="title">yoto-hub · Digest</div>
     <div class="user">
+      <div class="lang" aria-label="Language">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
       <span id="userEmail">...</span>
-      <form id="logoutForm" method="post" action=""><button class="btn ghost" type="submit">Выйти</button></form>
+      <form id="logoutForm" method="post" action=""><button class="btn ghost" type="submit" data-i18n="logout">Выйти</button></form>
     </div>
   </header>
 
   <div class="tabs">
-    <button class="tab active" data-tab="deck">Пульт</button>
-    <button class="tab" data-tab="ai">AI, модели и голос</button>
-    <button class="tab" data-tab="sched">Расписание и отсчёты</button>
-    <button class="tab" data-tab="db">БД</button>
+    <button class="tab active" data-tab="deck" data-i18n="tab_deck">Пульт</button>
+    <button class="tab" data-tab="ai" data-i18n="tab_ai">AI, модели и голос</button>
+    <button class="tab" data-tab="sched" data-i18n="tab_sched">Расписание и отсчёты</button>
+    <button class="tab" data-tab="db" data-i18n="tab_db">БД</button>
   </div>
 
   <!-- TAB 1: DECK -->
   <section id="tab-deck" class="panel active">
     <div class="card">
-      <h2>Состояние выпуска <span id="servingBadge" class="pill">—</span></h2>
+      <h2><span data-i18n="episode_status">Состояние выпуска</span> <span id="servingBadge" class="pill">—</span></h2>
       <div id="statusMeta" class="row"></div>
       <div id="errorBox" class="errbox" style="display:none"></div>
       <div class="row" style="margin-top:12px">
-        <button class="btn" id="btnRefresh">Обновить</button>
-        <button class="btn warn" id="btnRefreshFresh">Перегенерировать (no-cache)</button>
-        <button class="btn sec" id="btnReload">Обновить статус</button>
+        <button class="btn" id="btnRefresh" data-i18n="btn_refresh">Обновить</button>
+        <button class="btn warn" id="btnRefreshFresh" data-i18n="btn_refresh_nocache">Перегенерировать (no-cache)</button>
+        <button class="btn sec" id="btnReload" data-i18n="btn_reload_status">Обновить статус</button>
       </div>
       <audio id="player" controls preload="none"></audio>
     </div>
     <div class="card">
-      <h2>Текст последнего выпуска (episode.txt)</h2>
-      <pre id="transcriptBox">Загрузка...</pre>
+      <h2 data-i18n="transcript_title">Текст последнего выпуска (episode.txt)</h2>
+      <pre id="transcriptBox" data-i18n="loading">Загрузка...</pre>
     </div>
   </section>
 
   <!-- TAB 2: AI & TTS -->
   <section id="tab-ai" class="panel">
     <div class="card">
-      <h2>LLM и список моделей <span id="ov-llm" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <h2><span data-i18n="llm_models_card">LLM и список моделей</span> <span id="ov-llm" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
       <div class="grid">
         <div>
-          <label>Провайдер LLM</label>
+          <label data-i18n="llm_provider">Провайдер LLM</label>
           <select id="llmProvider">
             <option value="gemini">gemini</option>
             <option value="openai">openai</option>
           </select>
         </div>
         <div>
-          <label>Активная модель (<span id="keyHint"></span>)</label>
+          <label><span data-i18n="active_model">Активная модель</span> (<span id="keyHint"></span>)</label>
           <input id="llmModel" placeholder="gemini-3.5-flash-lite">
         </div>
         <div>
@@ -118,7 +125,7 @@
           </select>
         </div>
         <div><label>temperature</label><input id="llmTemp" type="number" step="0.05" min="0" max="2"></div>
-        <div><label>timeout (сек)</label><input id="llmTimeout" type="number" step="1" min="5" max="180"></div>
+        <div><label data-i18n="timeout_sec">timeout (сек)</label><input id="llmTimeout" type="number" step="1" min="5" max="180"></div>
         <div><label>retries</label><input id="llmRetries" type="number" step="1" min="0" max="5"></div>
       </div>
 
@@ -127,17 +134,17 @@
       </div>
 
       <div style="margin-top:14px">
-        <label>Используемые модели (кликни, чтобы выбрать активную)</label>
+        <label data-i18n="used_models">Используемые модели (кликни, чтобы выбрать активную)</label>
         <div id="modelChips" class="chips"></div>
         <div class="row" style="margin-top:6px">
-          <input id="newModelName" placeholder="Добавить модель (например gemini-3.5-flash-lite)" style="max-width:340px">
-          <button class="btn sec" id="btnAddModel" type="button">+ Добавить модель</button>
+          <input id="newModelName" data-i18n-ph="ph_new_model" placeholder="Добавить модель (например gemini-3.5-flash-lite)" style="max-width:340px">
+          <button class="btn sec" id="btnAddModel" type="button" data-i18n="btn_add_model">+ Добавить модель</button>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Режим текста и промпт <span id="ov-writer" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <h2><span data-i18n="writer_card">Режим текста и промпт</span> <span id="ov-writer" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
       <div class="grid">
         <div>
           <label>Writer provider</label>
@@ -147,59 +154,59 @@
           </select>
         </div>
         <div>
-          <label class="chk"><input id="writerWeather" type="checkbox"> Переписывать погоду через LLM (rewrite_weather)</label>
+          <label class="chk"><input id="writerWeather" type="checkbox"> <span data-i18n="rewrite_weather">Переписывать погоду через LLM (rewrite_weather)</span></label>
         </div>
       </div>
       <div style="margin-top:10px">
-        <label>Дополнительные инструкции для LLM (extra_instructions)</label>
-        <textarea id="writerExtra" placeholder="Например: Добавляй короткую шутку про космос"></textarea>
+        <label data-i18n="extra_instructions">Дополнительные инструкции для LLM (extra_instructions)</label>
+        <textarea id="writerExtra" data-i18n-ph="ph_extra" placeholder="Например: Добавляй короткую шутку про космос"></textarea>
       </div>
       <div style="margin-top:10px">
-        <label>Стили дня (по одному на строку, пустое = по умолчанию)</label>
+        <label data-i18n="styles_label">Стили дня (по одному на строку, пустое = по умолчанию)</label>
         <textarea id="writerStyles"></textarea>
       </div>
     </div>
 
     <div class="card">
-      <h2>Голос (TTS) <span id="ov-tts" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <h2><span data-i18n="tts_card">Голос (TTS)</span> <span id="ov-tts" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
       <div class="grid">
         <div>
-          <label>TTS провайдер</label>
+          <label data-i18n="tts_provider">TTS провайдер</label>
           <select id="ttsProvider">
             <option value="google">google</option>
             <option value="piper">piper</option>
           </select>
         </div>
-        <div><label>Скорость (Google speaking_rate / Piper length_scale)</label><input id="ttsRate" type="number" step="0.05" min="0.5" max="1.8"></div>
-        <div><label>Голос RU</label><input id="ttsRu"></div>
-        <div><label>Голос PL</label><input id="ttsPl"></div>
-        <div><label>Параллельных потоков (concurrency)</label><input id="ttsConc" type="number" min="1" max="8"></div>
+        <div><label data-i18n="tts_rate">Скорость (Google speaking_rate / Piper length_scale)</label><input id="ttsRate" type="number" step="0.05" min="0.5" max="1.8"></div>
+        <div><label data-i18n="tts_voice_ru">Голос RU</label><input id="ttsRu"></div>
+        <div><label data-i18n="tts_voice_pl">Голос PL</label><input id="ttsPl"></div>
+        <div><label data-i18n="tts_conc">Параллельных потоков (concurrency)</label><input id="ttsConc" type="number" min="1" max="8"></div>
       </div>
     </div>
 
     <div class="row">
-      <button class="btn" id="btnSaveAi">Сохранить AI и голос</button>
-      <button class="btn warn" id="btnSaveAndRefresh">Сохранить и перегенерировать (no-cache)</button>
-      <button class="btn ghost" id="btnResetAi">Сбросить AI/TTS к YAML</button>
+      <button class="btn" id="btnSaveAi" data-i18n="btn_save_ai">Сохранить AI и голос</button>
+      <button class="btn warn" id="btnSaveAndRefresh" data-i18n="btn_save_refresh">Сохранить и перегенерировать (no-cache)</button>
+      <button class="btn ghost" id="btnResetAi" data-i18n="btn_reset_ai">Сбросить AI/TTS к YAML</button>
     </div>
   </section>
 
   <!-- TAB 3: SCHEDULE & COUNTDOWNS -->
   <section id="tab-sched" class="panel">
     <div class="card">
-      <h2>Расписание по дням недели <span id="ov-schedule" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <h2><span data-i18n="weekly_card">Расписание по дням недели</span> <span id="ov-schedule" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
       <div id="weeklyEditor"></div>
-      <label style="margin-top:10px">Разовые даты (schedule.dates в JSON — можно добавить <code>"notify_days": 5</code> для напоминания заранее)</label>
+      <label style="margin-top:10px" data-i18n-html="dates_label">Разовые даты (schedule.dates в JSON — можно добавить <code>"notify_days": 5</code> для напоминания заранее)</label>
       <textarea id="datesJson" style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
     </div>
 
     <div class="card">
-      <h2>Обратный отсчёт (countdown) <span id="ov-countdown" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <h2><span data-i18n="countdown_card">Обратный отсчёт (countdown)</span> <span id="ov-countdown" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
       <textarea id="countdownJson" style="min-height:110px;font-family:monospace;font-size:12px"></textarea>
     </div>
 
     <div class="card">
-      <h2>Периоды дня и расписание рендера <span id="ov-render" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <h2><span data-i18n="render_card">Периоды дня и расписание рендера</span> <span id="ov-render" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
       <div class="grid">
         <div><label>morning</label><input id="dpMorning"></div>
         <div><label>day</label><input id="dpDay"></div>
@@ -216,18 +223,18 @@
     </div>
 
     <div class="row">
-      <button class="btn" id="btnSaveSched">Сохранить расписание и время</button>
-      <button class="btn ghost" id="btnResetSched">Сбросить расписание к YAML</button>
+      <button class="btn" id="btnSaveSched" data-i18n="btn_save_sched">Сохранить расписание и время</button>
+      <button class="btn ghost" id="btnResetSched" data-i18n="btn_reset_sched">Сбросить расписание к YAML</button>
     </div>
   </section>
 
   <!-- TAB 4: RAW SQLITE DB -->
   <section id="tab-db" class="panel">
     <div class="card">
-      <h2>SQLite база (<span id="dbPathLabel">—</span>)
-        <button class="btn sec" id="btnReloadDb" type="button" style="padding:5px 11px">Обновить</button>
+      <h2><span><span data-i18n="db_title">SQLite база</span> (<span id="dbPathLabel">—</span>)</span>
+        <button class="btn sec" id="btnReloadDb" type="button" style="padding:5px 11px" data-i18n="btn_reload_db">Обновить</button>
       </h2>
-      <div id="dbTablesBox">Нажмите «БД», чтобы загрузить таблицы…</div>
+      <div id="dbTablesBox" data-i18n="db_placeholder">Нажмите «БД», чтобы загрузить таблицы…</div>
     </div>
   </section>
 </div>
@@ -238,11 +245,176 @@
 const BASE = window.location.pathname.replace(/\/+$/, "");
 document.getElementById("logoutForm").action = BASE + "/logout";
 
-const DAYS = [
-  ["monday","Понедельник"],["tuesday","Вторник"],["wednesday","Среда"],
-  ["thursday","Четверг"],["friday","Пятница"],["saturday","Суббота"],["sunday","Воскресенье"]
-];
+const I18N = {
+  ru: {
+    logout: "Выйти",
+    tab_deck: "Пульт",
+    tab_ai: "AI, модели и голос",
+    tab_sched: "Расписание и отсчёты",
+    tab_db: "БД",
+    episode_status: "Состояние выпуска",
+    btn_refresh: "Обновить",
+    btn_refresh_nocache: "Перегенерировать (no-cache)",
+    btn_reload_status: "Обновить статус",
+    transcript_title: "Текст последнего выпуска (episode.txt)",
+    loading: "Загрузка...",
+    llm_models_card: "LLM и список моделей",
+    ov_db: "изменено в БД",
+    llm_provider: "Провайдер LLM",
+    active_model: "Активная модель",
+    timeout_sec: "timeout (сек)",
+    used_models: "Используемые модели (кликни, чтобы выбрать активную)",
+    ph_new_model: "Добавить модель (например gemini-3.5-flash-lite)",
+    btn_add_model: "+ Добавить модель",
+    writer_card: "Режим текста и промпт",
+    rewrite_weather: "Переписывать погоду через LLM (rewrite_weather)",
+    extra_instructions: "Дополнительные инструкции для LLM (extra_instructions)",
+    ph_extra: "Например: Добавляй короткую шутку про космос",
+    styles_label: "Стили дня (по одному на строку, пустое = по умолчанию)",
+    tts_card: "Голос (TTS)",
+    tts_provider: "TTS провайдер",
+    tts_rate: "Скорость (Google speaking_rate / Piper length_scale)",
+    tts_voice_ru: "Голос RU",
+    tts_voice_pl: "Голос PL",
+    tts_conc: "Параллельных потоков (concurrency)",
+    btn_save_ai: "Сохранить AI и голос",
+    btn_save_refresh: "Сохранить и перегенерировать (no-cache)",
+    btn_reset_ai: "Сбросить AI/TTS к YAML",
+    weekly_card: "Расписание по дням недели",
+    dates_label: 'Разовые даты (schedule.dates в JSON — можно добавить <code>"notify_days": 5</code> для напоминания заранее)',
+    countdown_card: "Обратный отсчёт (countdown)",
+    render_card: "Периоды дня и расписание рендера",
+    btn_save_sched: "Сохранить расписание и время",
+    btn_reset_sched: "Сбросить расписание к YAML",
+    db_title: "SQLite база",
+    btn_reload_db: "Обновить",
+    db_placeholder: "Нажмите «БД», чтобы загрузить таблицы…",
+    empty: "(пусто)",
+    pill_model: "Модель",
+    pill_render: "Рендер",
+    pill_duration: "Длина",
+    key_set: "ключ задан",
+    key_missing: "ключ не задан в .env",
+    del_model: "Удалить из списка",
+    add_event: "+ событие",
+    ph_title: "Название",
+    ph_note: "Заметка (необяз.)",
+    toast_reloaded: "Статус обновлён",
+    toast_refreshed: "Обновлено!",
+    toast_regenerated: "Перегенерировано без кэша!",
+    toast_ai_saved: "Настройки AI и TTS сохранены",
+    toast_reset_yaml: "Сброшено к digest.yaml",
+    toast_sched_saved: "Расписание сохранено (выпуск обновляется в фоне)",
+    toast_sched_reset: "Расписание сброшено к digest.yaml",
+    toast_db_reloaded: "БД обновлена",
+    err_prefix: "Ошибка: ",
+    days: {
+      monday: "Понедельник", tuesday: "Вторник", wednesday: "Среда",
+      thursday: "Четверг", friday: "Пятница", saturday: "Суббота", sunday: "Воскресенье"
+    }
+  },
+  en: {
+    logout: "Log out",
+    tab_deck: "Control",
+    tab_ai: "AI, models & voice",
+    tab_sched: "Schedule & countdowns",
+    tab_db: "DB",
+    episode_status: "Episode status",
+    btn_refresh: "Refresh",
+    btn_refresh_nocache: "Regenerate (no-cache)",
+    btn_reload_status: "Reload status",
+    transcript_title: "Latest transcript (episode.txt)",
+    loading: "Loading...",
+    llm_models_card: "LLM & model presets",
+    ov_db: "DB override",
+    llm_provider: "LLM provider",
+    active_model: "Active model",
+    timeout_sec: "timeout (sec)",
+    used_models: "Saved models (click a chip to select)",
+    ph_new_model: "Add model (e.g. gemini-3.5-flash-lite)",
+    btn_add_model: "+ Add model",
+    writer_card: "Text writer & prompt",
+    rewrite_weather: "Rewrite weather via LLM (rewrite_weather)",
+    extra_instructions: "Extra LLM instructions (extra_instructions)",
+    ph_extra: "e.g. Add a short space joke",
+    styles_label: "Daily styles (one per line, empty = defaults)",
+    tts_card: "Voice (TTS)",
+    tts_provider: "TTS provider",
+    tts_rate: "Speed (Google speaking_rate / Piper length_scale)",
+    tts_voice_ru: "Voice RU",
+    tts_voice_pl: "Voice PL",
+    tts_conc: "Concurrent workers (concurrency)",
+    btn_save_ai: "Save AI & voice",
+    btn_save_refresh: "Save & regenerate (no-cache)",
+    btn_reset_ai: "Reset AI/TTS to YAML",
+    weekly_card: "Weekly schedule",
+    dates_label: 'Dated events (schedule.dates JSON — add <code>"notify_days": 5</code> for advance reminders)',
+    countdown_card: "Countdowns (countdown)",
+    render_card: "Dayparts & render schedule",
+    btn_save_sched: "Save schedule & timing",
+    btn_reset_sched: "Reset schedule to YAML",
+    db_title: "SQLite database",
+    btn_reload_db: "Reload",
+    db_placeholder: 'Open "DB" tab to load tables…',
+    empty: "(empty)",
+    pill_model: "Model",
+    pill_render: "Render",
+    pill_duration: "Duration",
+    key_set: "API key set",
+    key_missing: "API key missing in .env",
+    del_model: "Remove from list",
+    add_event: "+ add",
+    ph_title: "Title",
+    ph_note: "Note (optional)",
+    toast_reloaded: "Status reloaded",
+    toast_refreshed: "Refreshed!",
+    toast_regenerated: "Regenerated (no-cache)!",
+    toast_ai_saved: "AI & voice settings saved",
+    toast_reset_yaml: "Reset to digest.yaml",
+    toast_sched_saved: "Schedule saved (rendering in background)",
+    toast_sched_reset: "Schedule reset to digest.yaml",
+    toast_db_reloaded: "DB reloaded",
+    err_prefix: "Error: ",
+    days: {
+      monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday",
+      thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday"
+    }
+  }
+};
+
+const DAY_KEYS = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
+let LANG = localStorage.getItem("yoto_admin_lang") || ((navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en");
+if (!I18N[LANG]) LANG = "ru";
 let DATA = null;
+let DB_DATA = null;
+
+function t(key) { return (I18N[LANG] && I18N[LANG][key]) || I18N.ru[key] || key; }
+
+function applyLang(lang) {
+  LANG = I18N[lang] ? lang : "ru";
+  localStorage.setItem("yoto_admin_lang", LANG);
+  document.documentElement.lang = LANG;
+  document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll(".sched-day").forEach(w => {
+    const code = w.dataset.day;
+    w.querySelector(".day-label").textContent = `${t("days")[code]} (${code})`;
+    w.querySelector(".day-add").textContent = t("add_event");
+  });
+  document.querySelectorAll(".si-title").forEach(i => { i.placeholder = t("ph_title"); });
+  document.querySelectorAll(".si-note").forEach(i => { i.placeholder = t("ph_note"); });
+  if (DATA) {
+    renderStatus(DATA);
+    renderModelChips();
+  }
+  if (DB_DATA) renderDb(DB_DATA);
+}
+
+document.querySelectorAll(".lang button").forEach(btn => {
+  btn.onclick = () => applyLang(btn.dataset.lang);
+});
 
 function toast(msg) {
   const el = document.getElementById("toast");
@@ -271,7 +443,7 @@ document.querySelectorAll(".tab").forEach(btn => {
     document.querySelectorAll(".tab,.panel").forEach(x => x.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-    if (btn.dataset.tab === "db") loadDb().catch(e => toast(e.message));
+    if (btn.dataset.tab === "db") loadDb().catch(e => toast(t("err_prefix") + e.message));
   };
 });
 
@@ -285,12 +457,12 @@ function renderStatus(d) {
   sb.className = "pill " + (st.serving === "episode" && lr.fresh ? "ok" : "bad");
 
   const pills = [
-    ["Модель", wr.model || wr.provider || "—"],
+    [t("pill_model"), wr.model || wr.provider || "—"],
     ["main", wr.main || "—"],
     ["weather", wr.weather || "—"],
     ["TTS", (lr.tts && lr.tts.provider) || "—"],
-    ["Рендер", lr.rendered_at ? `${lr.rendered_at.slice(11,19)} (${lr.render_seconds}s)` : "—"],
-    ["Длина", lr.duration_seconds ? `${lr.duration_seconds}s` : "—"],
+    [t("pill_render"), lr.rendered_at ? `${lr.rendered_at.slice(11,19)} (${lr.render_seconds}s)` : "—"],
+    [t("pill_duration"), lr.duration_seconds ? `${lr.duration_seconds}s` : "—"],
   ];
   document.getElementById("statusMeta").innerHTML = pills.map(
     ([k,v]) => `<span class="pill">${k}: <b>${v}</b></span>`
@@ -311,12 +483,13 @@ function renderStatus(d) {
   } else {
     eb.style.display = "none";
   }
-  document.getElementById("transcriptBox").textContent = d.transcript || "(пусто)";
+  document.getElementById("transcriptBox").textContent = d.transcript || t("empty");
   const player = document.getElementById("player");
   player.src = BASE + "/api/episode.mp3?t=" + Date.now();
 }
 
 function renderModelChips() {
+  if (!DATA) return;
   const prov = document.getElementById("llmProvider").value;
   const active = document.getElementById("llmModel").value.trim();
   const models = (((DATA.config || {}).admin || {}).models || {})[prov] || [];
@@ -325,12 +498,14 @@ function renderModelChips() {
   models.forEach((m, idx) => {
     const el = document.createElement("span");
     el.className = "chip" + (m === active ? " sel" : "");
-    el.innerHTML = `<span>${m}</span>`;
+    const span = document.createElement("span");
+    span.textContent = m;
+    el.appendChild(span);
     el.onclick = () => { document.getElementById("llmModel").value = m; renderModelChips(); };
     const del = document.createElement("button");
     del.type = "button";
     del.textContent = "×";
-    del.title = "Удалить из списка";
+    del.title = t("del_model");
     del.onclick = (e) => {
       e.stopPropagation();
       models.splice(idx, 1);
@@ -341,7 +516,7 @@ function renderModelChips() {
   });
   document.getElementById("openaiExtra").style.display = prov === "openai" ? "grid" : "none";
   document.getElementById("keyHint").textContent =
-    (DATA.keys_configured || {})[prov] ? "ключ задан" : "ключ не задан в .env";
+    (DATA.keys_configured || {})[prov] ? t("key_set") : t("key_missing");
 }
 
 function fillForms(d) {
@@ -429,13 +604,13 @@ function renderWeekly(sched) {
   const weekly = sched.weekly || {};
   const box = document.getElementById("weeklyEditor");
   box.innerHTML = "";
-  for (const [code, label] of DAYS) {
+  for (const code of DAY_KEYS) {
     const items = weekly[code] || [];
     const wrap = document.createElement("div");
     wrap.className = "sched-day";
     wrap.dataset.day = code;
-    wrap.innerHTML = `<div class="row" style="justify-content:space-between"><b>${label} (${code})</b>
-      <button type="button" class="btn sec" style="padding:4px 10px" onclick="addSchedRow('${code}')">+ событие</button></div>
+    wrap.innerHTML = `<div class="row" style="justify-content:space-between"><b class="day-label">${t("days")[code]} (${code})</b>
+      <button type="button" class="btn sec day-add" style="padding:4px 10px" onclick="addSchedRow('${code}')">${t("add_event")}</button></div>
       <div class="items"></div>`;
     const list = wrap.querySelector(".items");
     items.forEach(it => appendSchedRow(list, it));
@@ -447,8 +622,8 @@ function appendSchedRow(list, it = {}) {
   const row = document.createElement("div");
   row.className = "sched-item";
   row.innerHTML = `<input class="si-time" placeholder="08:30" value="${it.time || ""}">
-    <input class="si-title" placeholder="Название" value="${(it.title || "").replace(/"/g,'&quot;')}">
-    <input class="si-note" placeholder="Заметка (необяз.)" value="${(it.note || "").replace(/"/g,'&quot;')}">
+    <input class="si-title" placeholder="${t("ph_title")}" value="${(it.title || "").replace(/"/g,'&quot;')}">
+    <input class="si-note" placeholder="${t("ph_note")}" value="${(it.note || "").replace(/"/g,'&quot;')}">
     <button type="button" class="btn ghost" style="padding:6px">×</button>`;
   row.querySelector("button").onclick = () => row.remove();
   list.appendChild(row);
@@ -555,15 +730,15 @@ async function doRefresh(noCache) {
     DATA.health = res.health;
     DATA.transcript = res.transcript;
     renderStatus(DATA);
-    toast(noCache ? "Перегенерировано без кэша!" : "Обновлено!");
+    toast(noCache ? t("toast_regenerated") : t("toast_refreshed"));
   } catch (e) {
-    toast("Ошибка: " + e.message);
+    toast(t("err_prefix") + e.message);
   } finally {
     b1.disabled = b2.disabled = false;
   }
 }
 
-document.getElementById("btnReload").onclick = () => loadAll().then(() => toast("Статус обновлён"));
+document.getElementById("btnReload").onclick = () => loadAll().then(() => toast(t("toast_reloaded")));
 document.getElementById("btnRefresh").onclick = () => doRefresh(false);
 document.getElementById("btnRefreshFresh").onclick = () => doRefresh(true);
 
@@ -571,8 +746,8 @@ document.getElementById("btnSaveAi").onclick = async () => {
   try {
     await api("/api/config", {method: "POST", body: JSON.stringify({sections: collectAiSections()})});
     await loadAll();
-    toast("Настройки AI и TTS сохранены");
-  } catch (e) { toast("Ошибка: " + e.message); }
+    toast(t("toast_ai_saved"));
+  } catch (e) { toast(t("err_prefix") + e.message); }
 };
 
 document.getElementById("btnSaveAndRefresh").onclick = async () => {
@@ -580,7 +755,7 @@ document.getElementById("btnSaveAndRefresh").onclick = async () => {
     await api("/api/config", {method: "POST", body: JSON.stringify({sections: collectAiSections()})});
     await doRefresh(true);
     await loadAll();
-  } catch (e) { toast("Ошибка: " + e.message); }
+  } catch (e) { toast(t("err_prefix") + e.message); }
 };
 
 document.getElementById("btnResetAi").onclick = async () => {
@@ -588,15 +763,15 @@ document.getElementById("btnResetAi").onclick = async () => {
     await api("/api/config/reset", {method: "POST", body: JSON.stringify({section: s})});
   }
   await loadAll();
-  toast("Сброшено к digest.yaml");
+  toast(t("toast_reset_yaml"));
 };
 
 document.getElementById("btnSaveSched").onclick = async () => {
   try {
     await api("/api/config", {method: "POST", body: JSON.stringify({sections: collectSchedSections()})});
     await loadAll();
-    toast("Расписание сохранено (выпуск обновляется в фоне)");
-  } catch (e) { toast("Ошибка: " + e.message); }
+    toast(t("toast_sched_saved"));
+  } catch (e) { toast(t("err_prefix") + e.message); }
 };
 
 document.getElementById("btnResetSched").onclick = async () => {
@@ -604,11 +779,10 @@ document.getElementById("btnResetSched").onclick = async () => {
     await api("/api/config/reset", {method: "POST", body: JSON.stringify({section: s})});
   }
   await loadAll();
-  toast("Расписание сброшено к digest.yaml");
+  toast(t("toast_sched_reset"));
 };
 
-async function loadDb() {
-  const res = await api("/api/db");
+function renderDb(res) {
   document.getElementById("dbPathLabel").textContent = res.db_path || "digest.db";
   const box = document.getElementById("dbTablesBox");
   box.innerHTML = "";
@@ -636,7 +810,7 @@ async function loadDb() {
       const td = document.createElement("td");
       td.colSpan = Math.max(1, tbl.columns.length);
       td.style.color = "var(--muted)";
-      td.textContent = "(пусто)";
+      td.textContent = t("empty");
       tr.appendChild(td);
       tbody.appendChild(tr);
     } else {
@@ -664,8 +838,14 @@ async function loadDb() {
   }
 }
 
-document.getElementById("btnReloadDb").onclick = () => loadDb().then(() => toast("БД обновлена"));
+async function loadDb() {
+  DB_DATA = await api("/api/db");
+  renderDb(DB_DATA);
+}
 
+document.getElementById("btnReloadDb").onclick = () => loadDb().then(() => toast(t("toast_db_reloaded")));
+
+applyLang(LANG);
 loadAll().catch(e => toast(e.message));
 </script>
 </body>

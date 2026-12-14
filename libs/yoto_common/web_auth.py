@@ -144,15 +144,15 @@ def _login_html(cfg: AdminAuthConfig, error: str = "") -> str:
     google_btn = ""
     if cfg.google_enabled:
         google_btn = (
-            f'<a class="btn google" href="{html.escape(cfg.path_for("/admin/auth/google"))}">'
+            f'<a class="btn google" data-i18n="google" href="{html.escape(cfg.path_for("/admin/auth/google"))}">'
             "Войти через Google</a>"
         )
     dev_form = ""
     if cfg.dev_password:
         dev_form = (
             f'<form method="post" action="{html.escape(cfg.path_for("/admin/auth/dev"))}">'
-            '<input type="password" name="password" placeholder="Пароль (dev)" required>'
-            '<button class="btn secondary" type="submit">Войти по паролю</button>'
+            '<input type="password" name="password" data-i18n-ph="pw_ph" placeholder="Пароль (dev)" required>'
+            '<button class="btn secondary" data-i18n="dev_btn" type="submit">Войти по паролю</button>'
             "</form>"
         )
     return f"""<!doctype html>
@@ -160,12 +160,15 @@ def _login_html(cfg: AdminAuthConfig, error: str = "") -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>yoto-hub · Вход</title>
+<title>yoto-hub · Sign in</title>
 <style>
   body{{font-family:-apple-system,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;
        display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px}}
   .card{{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:28px;
-        width:100%;max-width:360px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.35)}}
+        width:100%;max-width:360px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.35);position:relative}}
+  .lang{{display:inline-flex;border:1px solid #334155;border-radius:8px;overflow:hidden;margin-bottom:14px}}
+  .lang button{{background:transparent;border:0;color:#94a3b8;padding:4px 10px;cursor:pointer;font-size:12px;font-weight:600}}
+  .lang button.active{{background:#38bdf8;color:#0f172a}}
   h1{{font-size:20px;margin:0 0 8px}}
   p{{color:#94a3b8;font-size:14px;margin:0 0 20px}}
   .err{{background:#7f1d1d;color:#fecaca;padding:10px 12px;border-radius:8px;font-size:13px}}
@@ -179,12 +182,27 @@ def _login_html(cfg: AdminAuthConfig, error: str = "") -> str:
 </head>
 <body>
   <div class="card">
+    <div class="lang"><button type="button" data-lang="ru">RU</button><button type="button" data-lang="en">EN</button></div>
     <h1>yoto-hub · Digest</h1>
-    <p>Панель управления для родителей</p>
+    <p data-i18n="sub">Панель управления для родителей</p>
     {err_html}
     {google_btn}
     {dev_form}
   </div>
+<script>
+const L={{
+  ru:{{sub:"Панель управления для родителей",google:"Войти через Google",pw_ph:"Пароль (dev)",dev_btn:"Войти по паролю"}},
+  en:{{sub:"Parents control panel",google:"Sign in with Google",pw_ph:"Password (dev)",dev_btn:"Sign in with password"}}
+}};
+function setL(k){{
+  const c=L[k]?k:"ru";localStorage.setItem("yoto_admin_lang",c);document.documentElement.lang=c;
+  document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("active",b.dataset.lang===c));
+  document.querySelectorAll("[data-i18n]").forEach(e=>e.textContent=L[c][e.dataset.i18n]);
+  document.querySelectorAll("[data-i18n-ph]").forEach(e=>e.placeholder=L[c][e.dataset.i18nPh]);
+}}
+document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>setL(b.dataset.lang));
+setL(localStorage.getItem("yoto_admin_lang")||((navigator.language||"").toLowerCase().startsWith("ru")?"ru":"en"));
+</script>
 </body>
 </html>"""
 
