@@ -111,6 +111,8 @@ def weather(ctx: Context, opts: dict) -> list[Segment]:
                 "mode": "forecast", "target_date": ctx.target_date.isoformat(),
                 "t_min": t_min, "t_max": t_max, "code": code_day, "rain_prob": rain_prob,
             }
+            log.info("Weather fetched (forecast %s): %.1f..%.1f°C, code=%d, rain=%.0f%%",
+                     ctx.target_date.isoformat(), t_min, t_max, code_day, rain_prob)
             return [Segment(text, pause=0.4), Segment(" ".join(tips), pause=0.9)]
 
         temp = float(data["current"]["temperature_2m"])
@@ -118,6 +120,8 @@ def weather(ctx: Context, opts: dict) -> list[Segment]:
         t_max = float(daily["temperature_2m_max"][0])
         code_day = int(daily["weather_code"][0])
         rain_prob = float(daily["precipitation_probability_max"][0] or 0)
+        log.info("Weather fetched (current): %.1f°C (max %.1f°C), code=%d, rain=%.0f%%",
+                 temp, t_max, code_now, rain_prob)
     except Exception as e:
         log.warning("Weather unavailable: %s", e)
         return []

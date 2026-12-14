@@ -110,6 +110,7 @@ class Renderer:
                 now = self.now(config)
                 dp = daypart_of(now, DaypartCfg.from_config(config))
                 skey = active_schedule_key(config, now)
+                log.info("Render started (%s/%s)", dp, reason)
                 segments, extra = build_episode(config, now, work_dir=self.settings.data_dir)
                 tts_provider = self.tts(config)
                 bitrate = (config.get("audio") or {}).get("bitrate", "128k")
@@ -134,7 +135,8 @@ class Renderer:
                     self.prune_cache(config)
                     self._last_pruned_date = now.date()
                 self.last_error = None
-                log.info("Episode rendered (%s/%s) in %.1fs", dp, reason, meta.render_seconds)
+                log.info("Episode rendered (%s/%s) in %.1fs (%.1fs audio)",
+                         dp, reason, meta.render_seconds, meta.duration_seconds or 0.0)
                 return meta
             except Exception as e:
                 self.last_error = f"{type(e).__name__}: {e}"

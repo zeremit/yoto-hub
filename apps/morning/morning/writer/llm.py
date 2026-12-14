@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import re
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -168,16 +169,19 @@ class LLMWriter(TextWriter):
 
     def _call_cached(self, system: str, prompt: str, cache_file: Optional[Path],
                      expect_pl: bool, min_chars: int, max_chars: int, min_segments: int,
-                     ctx: Context) -> tuple[list[Segment], str]:
+                     ctx: Context, label: str = "llm", model_desc: str = "") -> tuple[list[Segment], str]:
         if cache_file is not None and cache_file.exists():
             try:
                 segs = _parse_segments(cache_file.read_text("utf-8"), expect_pl,
                                        min_chars, max_chars, min_segments)
                 os.utime(cache_file, None)
+                log.info("LLM %s: cache hit (%d segments)", label, len(segs))
                 return segs, "cache"
             except Exception:
                 pass
         llm = create_llm(self.config.get("llm") or {}, http=ctx.http)
+        log.info("LLM %s: requesting %s (%d prompt chars)", label, model_desc or llm.name, len(prompt))
+        started = time.monotonic()
         parse_attempts = 2
         rewritten: list[Segment] = []
         for attempt in range(parse_attempts):
@@ -188,7 +192,8 @@ class LLMWriter(TextWriter):
             except (ValueError, json.JSONDecodeError) as e:
                 if attempt >= parse_attempts - 1:
                     raise
-                log.warning("LLM returned invalid segments (%s); retrying once", e)
+                log.warning("LLM %s returned invalid segments (%s); retrying once", label, e)
+        log.info("LLM %s: ok in %.1fs (%d segments)", label, time.monotonic() - started, len(rewritten))
         if cache_file is not None:
             payload = [{"lang": s.lang, "text": s.text, "pause": s.pause} for s in rewritten]
             tmp = cache_file.with_suffix(".tmp")
@@ -245,7 +250,8 @@ class LLMWriter(TextWriter):
             prompt += f"\nЧерновик ({ctx.today.isoformat()}, {dp}):\n{main_facts}"
             try:
                 main_out, main_status = self._call_cached(
-                    system, prompt, cache_file, expect_pl, min_chars, max_chars, 3, ctx
+                    system, prompt, cache_file, expect_pl, min_chars, max_chars, 3, ctx,
+                    label="main", model_desc=f"{llm_provider}/{model_id or 'default'}",
                 )
             except Exception as e:
                 log.warning("LLM main writer failed (%s), falling back to local templates", e)
@@ -268,7 +274,8 @@ class LLMWriter(TextWriter):
             w_prompt = f"Исходная сводка погоды:\n{w_facts}"
             try:
                 weather_out, weather_status = self._call_cached(
-                    w_system, w_prompt, w_cache, False, 15, 600, 1, ctx
+                    w_system, w_prompt, w_cache, False, 15, 600, 1, ctx,
+                    label="weather", model_desc=f"{llm_provider}/{model_id or 'default'}",
                 )
             except Exception as e:
                 log.warning("LLM weather writer failed (%s), falling back to template weather", e)
@@ -288,5 +295,6 @@ class LLMWriter(TextWriter):
         if main_error or weather_error:
             info["errors"] = {k: v for k, v in (("main", main_error), ("weather", weather_error)) if v}
         ctx.extra["writer"] = info
-
-        return _merge_weather(main_out, weather_out)
+        merged = _merge_weather(main_out, weather_out)
+        log.info("Script merged: %d segments (main=%s, weather=%s)", len(merged), main_status, weather_status)
+        return merged

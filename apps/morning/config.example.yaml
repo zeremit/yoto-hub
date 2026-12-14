@@ -48,9 +48,9 @@ llm:
   gemini:
     api_key: ${GEMINI_API_KEY}
     model: ${GEMINI_MODEL:-gemini-3.8-flash}
-    thinking_level: low         # low | medium | high (low is much faster and cheaper)
+    thinking_level: low         # minimal | low | medium | high (minimal/low are fastest & cheapest)
     temperature: 0.9
-    timeout: 90
+    timeout: 45
   openai:
     api_key: ${OPENAI_API_KEY}
     base_url: ${OPENAI_BASE_URL:-https://api.openai.com/v1}

@@ -45,7 +45,7 @@ class GeminiLLM(LLMProvider):
             body["systemInstruction"] = {"parts": [{"text": system}]}
 
         url = f"{BASE_URL}/models/{model}:generateContent"
-        timeout = float(self.options.get("timeout", 90))
+        timeout = float(self.options.get("timeout", 45))
         retries = int(self.options.get("retries", 3))
         headers = {"x-goog-api-key": api_key}
         post = self.http.post if self.http is not None else httpx.post

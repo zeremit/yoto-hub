@@ -6,7 +6,9 @@ audio file (e.g. a song). Each segment may be followed by a pause.
 
 from __future__ import annotations
 
+import logging
 import subprocess
+import time
 import wave
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +16,7 @@ from typing import Optional
 
 from yoto_common.tts import TTSProvider
 
+log = logging.getLogger(__name__)
 SAMPLE_RATE = 44100
 
 
@@ -99,8 +102,12 @@ def render_mp3(segments: list[Segment], tts: TTSProvider, out_path: Path, work_d
         cmd += ["-i", str(p)]
     cmd += ["-filter_complex", filter_complex, "-map", "[out]",
             "-c:a", "libmp3lame", "-b:a", bitrate, "-ar", str(SAMPLE_RATE), str(tmp)]
+    log.info("Assembling MP3 (%d parts) -> %s", len(labels), out_path.name)
+    started = time.monotonic()
     subprocess.run(cmd, check=True)
     tmp.replace(out_path)
+    log.info("MP3 assembled in %.1fs (%d KB): %s",
+             time.monotonic() - started, out_path.stat().st_size // 1024, out_path.name)
 
 
 def duration_seconds(path: Path) -> Optional[float]:

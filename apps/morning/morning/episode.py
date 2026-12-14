@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import random
+from collections import Counter
 from pathlib import Path
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
@@ -65,6 +66,8 @@ def build_episode(config: dict[str, Any], now: Optional[dt.datetime] = None,
 
         spoken = [s for s in segments if not s.audio_file]
         audio = [s for s in segments if s.audio_file]
+        counts = ", ".join(f"{k}={v}" for k, v in Counter(s.block or "?" for s in spoken).items())
+        log.info("Blocks built (%s): %d spoken (%s), %d music", dp, len(spoken), counts or "none", len(audio))
         try:
             spoken = create_writer(config).write(spoken, ctx, work_dir=work_dir)
         except Exception as e:

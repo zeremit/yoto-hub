@@ -16,14 +16,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import threading
+import time
 from abc import ABC, abstractmethod
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
 from yoto_common import import_object
+
+log = logging.getLogger(__name__)
 
 BUILTIN = {
     "piper": "yoto_common.tts.piper:PiperTTS",
@@ -63,11 +67,17 @@ class TTSProvider(ABC):
         out = self.cache_dir / f"{self.cache_key(text, lang)}.wav"
         if not out.exists():
             tmp = out.with_name(f"{out.stem}.{os.getpid()}.{threading.get_ident()}.tmp.wav")
+            started = time.monotonic()
             try:
                 self._synthesize(text, lang, tmp)
                 tmp.replace(out)
             finally:
                 tmp.unlink(missing_ok=True)
+            preview = " ".join(text.split())
+            if len(preview) > 60:
+                preview = preview[:57] + "..."
+            log.info("TTS synthesized [%s] in %.2fs (%d KB): %s",
+                     lang, time.monotonic() - started, out.stat().st_size // 1024, preview)
         else:
             os.utime(out, None)
         return out
@@ -78,6 +88,9 @@ class TTSProvider(ABC):
         if not unique:
             return {}
         workers = min(self.concurrency(), len(unique))
+        cached = sum(1 for item in unique if (self.cache_dir / f"{self.cache_key(*item)}.wav").exists())
+        log.info("TTS (%s): %d segments (%d unique): %d cached, %d to synthesize (workers=%d)",
+                 self.name, len(items), len(unique), cached, len(unique) - cached, workers)
         if workers <= 1:
             return {item: self.synthesize(*item) for item in unique}
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix=f"tts-{self.name}") as pool:
