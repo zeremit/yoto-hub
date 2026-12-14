@@ -49,6 +49,11 @@
   @media(max-width:600px){.sched-item{grid-template-columns:1fr 1fr;}}
   .chk{display:flex;align-items:center;gap:8px;margin-top:22px;cursor:pointer}
   .chk input{width:auto}
+  .tblwrap{overflow-x:auto}
+  table.dbtbl{width:100%;border-collapse:collapse;font-size:12px}
+  .dbtbl th,.dbtbl td{border:1px solid var(--border);padding:7px 9px;text-align:left;vertical-align:top}
+  .dbtbl th{background:var(--in);color:var(--muted);font-weight:600;white-space:nowrap}
+  .dbtbl td pre{border:0;padding:0;background:transparent;font-size:12px}
 </style>
 </head>
 <body>
@@ -65,6 +70,7 @@
     <button class="tab active" data-tab="deck">Пульт</button>
     <button class="tab" data-tab="ai">AI, модели и голос</button>
     <button class="tab" data-tab="sched">Расписание и отсчёты</button>
+    <button class="tab" data-tab="db">БД</button>
   </div>
 
   <!-- TAB 1: DECK -->
@@ -214,6 +220,16 @@
       <button class="btn ghost" id="btnResetSched">Сбросить расписание к YAML</button>
     </div>
   </section>
+
+  <!-- TAB 4: RAW SQLITE DB -->
+  <section id="tab-db" class="panel">
+    <div class="card">
+      <h2>SQLite база (<span id="dbPathLabel">—</span>)
+        <button class="btn sec" id="btnReloadDb" type="button" style="padding:5px 11px">Обновить</button>
+      </h2>
+      <div id="dbTablesBox">Нажмите «БД», чтобы загрузить таблицы…</div>
+    </div>
+  </section>
 </div>
 
 <div id="toast" class="toast"></div>
@@ -255,6 +271,7 @@ document.querySelectorAll(".tab").forEach(btn => {
     document.querySelectorAll(".tab,.panel").forEach(x => x.classList.remove("active"));
     btn.classList.add("active");
     document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "db") loadDb().catch(e => toast(e.message));
   };
 });
 
@@ -589,6 +606,65 @@ document.getElementById("btnResetSched").onclick = async () => {
   await loadAll();
   toast("Расписание сброшено к digest.yaml");
 };
+
+async function loadDb() {
+  const res = await api("/api/db");
+  document.getElementById("dbPathLabel").textContent = res.db_path || "digest.db";
+  const box = document.getElementById("dbTablesBox");
+  box.innerHTML = "";
+  for (const tbl of res.tables || []) {
+    const h = document.createElement("h3");
+    h.style.cssText = "margin:14px 0 6px;font-size:13px;color:var(--accent)";
+    h.textContent = `${tbl.name} (${tbl.rows.length})`;
+    box.appendChild(h);
+    const wrap = document.createElement("div");
+    wrap.className = "tblwrap";
+    const table = document.createElement("table");
+    table.className = "dbtbl";
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    for (const c of tbl.columns) {
+      const th = document.createElement("th");
+      th.textContent = c;
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    table.appendChild(thead);
+    const tbody = document.createElement("tbody");
+    if (!tbl.rows.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = Math.max(1, tbl.columns.length);
+      td.style.color = "var(--muted)";
+      td.textContent = "(пусто)";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    } else {
+      for (const row of tbl.rows) {
+        const tr = document.createElement("tr");
+        row.forEach((val, idx) => {
+          const td = document.createElement("td");
+          const col = tbl.columns[idx] || "";
+          if (typeof val === "string" && col.endsWith("_json")) {
+            const pre = document.createElement("pre");
+            try { pre.textContent = JSON.stringify(JSON.parse(val), null, 2); }
+            catch (_) { pre.textContent = val; }
+            td.appendChild(pre);
+          } else {
+            td.textContent = val === null ? "NULL" : String(val);
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      }
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    box.appendChild(wrap);
+  }
+}
+
+document.getElementById("btnReloadDb").onclick = () => loadDb().then(() => toast("БД обновлена"));
 
 loadAll().catch(e => toast(e.message));
 </script>

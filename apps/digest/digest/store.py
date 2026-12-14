@@ -144,6 +144,24 @@ class ConfigStore:
             ).fetchone()
             return int(row["value"]) if row else 1
 
+    def dump_tables(self) -> list[dict[str, Any]]:
+        """Return raw table schemas and rows from SQLite for the admin DB viewer."""
+        with self._lock, self._connect() as conn:
+            names = [
+                r["name"]
+                for r in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+                ).fetchall()
+            ]
+            tables: list[dict[str, Any]] = []
+            for name in names:
+                quoted = '"' + name.replace('"', '""') + '"'
+                cur = conn.execute(f"SELECT * FROM {quoted}")
+                cols = [d[0] for d in (cur.description or [])]
+                rows = [list(row) for row in cur.fetchall()]
+                tables.append({"name": name, "columns": cols, "rows": rows})
+            return tables
+
     def reset_section(self, section: Optional[str] = None) -> int:
         if section is not None and section not in ALLOWED_SECTIONS:
             raise ValueError(f"Unsupported config section: {section!r}")
@@ -162,3 +180,21 @@ class ConfigStore:
                 "SELECT value FROM store_meta WHERE key = 'config_version'"
             ).fetchone()
             return int(row["value"]) if row else 1
+
+    def dump_tables(self) -> list[dict[str, Any]]:
+        """Return raw table schemas and rows from SQLite for the admin DB viewer."""
+        with self._lock, self._connect() as conn:
+            names = [
+                r["name"]
+                for r in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+                ).fetchall()
+            ]
+            tables: list[dict[str, Any]] = []
+            for name in names:
+                quoted = '"' + name.replace('"', '""') + '"'
+                cur = conn.execute(f"SELECT * FROM {quoted}")
+                cols = [d[0] for d in (cur.description or [])]
+                rows = [list(row) for row in cur.fetchall()]
+                tables.append({"name": name, "columns": cols, "rows": rows})
+            return tables

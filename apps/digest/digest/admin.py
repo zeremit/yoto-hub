@@ -183,4 +183,12 @@ def create_admin_router(renderer: Renderer, auth_cfg_fn: Callable[[], AdminAuthC
             raise HTTPException(status_code=503, detail="Not ready yet")
         return FileResponse(path, media_type="audio/mpeg", headers=NO_CACHE)
 
+    @router.get("/admin/api/db")
+    def admin_db(request: Request):
+        require_session(request, auth_cfg_fn())
+        return JSONResponse({
+            "db_path": str(renderer.store.db_path),
+            "tables": renderer.store.dump_tables(),
+        }, headers=NO_CACHE)
+
     return router

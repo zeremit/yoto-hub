@@ -110,3 +110,9 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     # Reset llm override back to YAML
     assert client.post("/admin/api/config/reset", json={"section": "llm"}).status_code == 200
     assert r.store.load()["llm"]["gemini"]["model"] == "gemini-3.8-flash"
+
+    # Raw DB endpoint lists tables and rows
+    db = client.get("/admin/api/db")
+    assert db.status_code == 200
+    names = {t["name"] for t in db.json()["tables"]}
+    assert names == {"config_overrides", "store_meta"}

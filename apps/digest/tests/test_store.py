@@ -58,5 +58,9 @@ schedule:
     assert v3 == 3
     assert store.load()["llm"]["gemini"]["model"] == "gemini-3.8-flash"
 
+    tables = {t["name"]: t for t in store.dump_tables()}
+    assert set(tables) == {"config_overrides", "store_meta"}
+    assert any(r[0] == "schedule" for r in tables["config_overrides"]["rows"])
+
     with pytest.raises(ValueError):
         store.save_section("child", {"name": "hack"})
