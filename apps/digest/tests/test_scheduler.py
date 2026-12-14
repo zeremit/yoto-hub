@@ -174,3 +174,10 @@ def test_active_config_digest_ignores_future_and_ui_edits():
     assert d_notice != d0
     assert render_due(now_day, m, 200.0, CFG, daypart="day", schedule_key="k",
                       config_version=2, config_digest=d_notice) == "config"
+
+    # Per-event countdown window_days bringing an event into today's window changes digest
+    cd_active = {
+        **base,
+        "countdown": {"window_days": 30, "events": [{"name": "Лето", "date": "06-01", "window_days": 200}]},
+    }
+    assert active_config_digest(cd_active, now_day) != d0

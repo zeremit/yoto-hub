@@ -137,11 +137,12 @@ schedule:
 
 # --- Countdowns -------------------------------------------------------------
 countdown:
-  window_days: 30               # mention only if N days or fewer remain
+  window_days: 30               # default days ahead (can also be set per event)
   events:
     - name: Новый год           # nominative: "Завтра Новый год!"
       name_gen: Нового года     # genitive:   "До Нового года осталось ..."
       date: "01-01"             # MM-DD (yearly) or YYYY-MM-DD (once)
+      # window_days: 14         # optional per-event override
     - name: день рождения мамы
       name_gen: дня рождения мамы
       date: "03-14"

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import datetime as dt
+import re
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -29,6 +31,18 @@ DEFAULT_MODELS = {
         "gpt-4.1-mini",
     ],
 }
+
+
+def _validate_countdown_date(raw: Any) -> str:
+    s = str(raw or "").strip()
+    if re.fullmatch(r"\d{2}-\d{2}", s):
+        month, day = map(int, s.split("-"))
+        dt.date(2024, month, day)  # allow 02-29
+        return s
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        dt.date.fromisoformat(s)
+        return s
+    raise ValueError("expected MM-DD or YYYY-MM-DD")
 
 
 def _validate_section(section: str, data: Any) -> Any:
@@ -59,7 +73,34 @@ def _validate_section(section: str, data: Any) -> Any:
                         parse_hhmm(str(win[key]))
                     except ValueError as e:
                         raise HTTPException(status_code=422, detail=f"Invalid time in render.window.{key}: {e}") from e
-    elif section in ("llm", "writer", "tts", "schedule", "countdown", "admin") and not isinstance(data, dict):
+    elif section == "countdown":
+        if not isinstance(data, dict):
+            raise HTTPException(status_code=422, detail="countdown must be an object")
+        if "window_days" in data and data["window_days"] not in (None, ""):
+            try:
+                if int(data["window_days"]) < 0:
+                    raise ValueError("must be >= 0")
+            except (ValueError, TypeError) as e:
+                raise HTTPException(status_code=422, detail=f"Invalid countdown.window_days: {e}") from e
+        events = data.get("events", [])
+        if not isinstance(events, list):
+            raise HTTPException(status_code=422, detail="countdown.events must be a list")
+        for idx, ev in enumerate(events):
+            if not isinstance(ev, dict) or not str(ev.get("name", "")).strip():
+                raise HTTPException(status_code=422, detail=f"countdown.events[{idx}] must have name")
+            try:
+                _validate_countdown_date(ev.get("date"))
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=f"Invalid date in countdown.events[{idx}]: {e}") from e
+            if "window_days" in ev and ev["window_days"] not in (None, ""):
+                try:
+                    if int(ev["window_days"]) < 0:
+                        raise ValueError("must be >= 0")
+                except (ValueError, TypeError) as e:
+                    raise HTTPException(
+                        status_code=422, detail=f"Invalid window_days in countdown.events[{idx}]: {e}"
+                    ) from e
+    elif section in ("llm", "writer", "tts", "schedule", "admin") and not isinstance(data, dict):
         raise HTTPException(status_code=422, detail=f"{section} must be an object")
     return data
 

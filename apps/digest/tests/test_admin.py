@@ -83,17 +83,23 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     assert loaded["llm"]["gemini"]["model"] == "gemini-3.5-flash-lite"
     assert loaded["llm"]["gemini"]["api_key"] == "secret-key"
 
-    # Schedule and countdown save cleanly as dicts
+    # Schedule and countdown save cleanly as dicts (with per-event window_days)
     sched_res = client.post("/admin/api/config", json={"sections": {
         "schedule": {"weekly": {"monday": [{"time": "18:00", "title": "шахматы"}]}, "dates": {}},
-        "countdown": {"window_days": 30, "events": [{"name": "Новый год", "date": "01-01"}]},
+        "countdown": {"window_days": 30, "events": [{"name": "Новый год", "date": "01-01", "window_days": 14}]},
     }})
     assert sched_res.status_code == 200
     assert "monday" in r.store.load()["schedule"]["weekly"]
+    assert r.store.load()["countdown"]["events"][0]["window_days"] == 14
 
-    # Invalid dayparts time -> 422
+    # Invalid dayparts time and invalid countdown date -> 422
     bad = client.post("/admin/api/config", json={"section": "dayparts", "data": {"morning": "99:99"}})
     assert bad.status_code == 422
+    bad_cd = client.post("/admin/api/config", json={
+        "section": "countdown",
+        "data": {"window_days": 30, "events": [{"name": "Test", "date": "99-99"}]},
+    })
+    assert bad_cd.status_code == 422
 
     # Refresh via admin API forwards no-cache
     calls = []

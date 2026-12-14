@@ -144,6 +144,23 @@ def test_next_occurrence_wraps_year_and_one_off():
     assert next_occurrence("2026-12-01", dt.date(2026, 12, 11)) is None
 
 
+def test_countdown_per_event_window_overrides_global():
+    cfg = {"countdown": {
+        "window_days": 10,
+        "events": [
+            {"name": "Новый год", "name_gen": "Нового года", "date": "01-01", "window_days": 30},
+            {"name": "Рождество", "name_gen": "Рождества", "date": "12-25"},  # uses global 10
+        ],
+    }}
+    # Dec 10: NY is 22 days away (<= 30, included), Christmas is 15 days away (> 10, skipped)
+    txt1 = " ".join(s.text for s in countdown(make_ctx(dt.date(2026, 12, 10), cfg), {}))
+    assert "Нового года" in txt1 and "Рождества" not in txt1
+
+    # Dec 16: both within window; Christmas is soonest (9 days)
+    txt2 = " ".join(s.text for s in countdown(make_ctx(dt.date(2026, 12, 16), cfg), {}))
+    assert "Рождества" in txt2 and "Нового года" in txt2
+
+
 # --- weather ----------------------------------------------------------------
 def fake_weather(temp=-6.0, t_max=-2.0, code=71, prob=10,
                  tomorrow_min=-10.0, tomorrow_max=-3.0, tomorrow_code=0):

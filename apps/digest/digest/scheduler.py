@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Optional
 
-from digest.blocks.countdown import next_occurrence
+from digest.blocks.countdown import active_events
 from digest.blocks.schedule import items_for_date, split_by_time, upcoming_notices
 from digest.daypart import DaypartCfg, daypart_of, next_boundary_after, parse_hhmm, target_date_of
 
@@ -128,18 +128,7 @@ def active_config_digest(config: dict[str, Any], now: dt.datetime) -> str:
         for d, it in upcoming_notices(config, now.date(), exclude_date=target)
     ]
 
-    cd_cfg = config.get("countdown") or {}
-    cd_window = int(cd_cfg.get("window_days", 30))
-    active_cd = []
-    for ev in cd_cfg.get("events") or []:
-        if not isinstance(ev, dict) or not ev.get("date"):
-            continue
-        try:
-            d = next_occurrence(ev["date"], now.date())
-        except (ValueError, TypeError):
-            continue
-        if d is not None and (d - now.date()).days <= cd_window:
-            active_cd.append(ev)
+    active_cd = [ev for _, ev in active_events(config, now.date())]
 
     wr_cfg = config.get("writer") or {}
     wr_prov = wr_cfg.get("provider", "local")
@@ -164,7 +153,7 @@ def active_config_digest(config: dict[str, Any], now: dt.datetime) -> str:
             "садик" in str(i.get("title", "")).lower() or "przedszkole" in str(i.get("title", "")).lower()
             for i in items_for_date(config, target)
         ),
-        "countdown": {"window_days": cd_window, "events": active_cd},
+        "countdown": active_cd,
         "writer": {"provider": wr_prov, "opts": wr_cfg.get(wr_prov if wr_prov == "llm" else "options")},
         "llm": {"provider": llm_prov, "opts": llm_cfg.get(llm_prov)} if wr_prov == "llm" else None,
         "tts": {"provider": tts_prov, "opts": tts_cfg.get(tts_prov)},

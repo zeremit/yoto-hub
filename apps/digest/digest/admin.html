@@ -50,12 +50,13 @@
   .sched-day{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--in)}
   .sched-item{display:grid;grid-template-columns:minmax(200px,auto) 1fr 1fr 34px;gap:6px;margin-top:6px}
   .date-item{display:grid;grid-template-columns:minmax(200px,auto) 1fr 1fr 90px 34px;gap:6px;margin-top:6px}
+  .cd-item{display:grid;grid-template-columns:120px 1fr 1fr 86px 1fr 34px;gap:6px;margin-top:8px}
   .timecell{display:flex;gap:6px;align-items:center}
   .timecell select{width:110px}
   .timecell input[type=time]{width:92px}
   .date-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .date-head .chk{margin-top:0;font-size:12px;color:var(--muted)}
-  @media(max-width:650px){.sched-item,.date-item{grid-template-columns:1fr 1fr;}.timecell{grid-column:span 2}}
+  @media(max-width:720px){.sched-item,.date-item,.cd-item{grid-template-columns:1fr 1fr;}.timecell{grid-column:span 2}}
   .chk{display:flex;align-items:center;gap:8px;margin-top:22px;cursor:pointer}
   .chk input{width:auto}
   .tblwrap{overflow-x:auto}
@@ -212,8 +213,14 @@
     </div>
 
     <div class="card">
-      <h2><span data-i18n="countdown_card">Обратный отсчёт (countdown)</span> <span id="ov-countdown" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
-      <textarea id="countdownJson" style="min-height:110px;font-family:monospace;font-size:12px"></textarea>
+      <h2><span><span data-i18n="countdown_card">Обратный отсчёт (countdown)</span> <span id="ov-countdown" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></span>
+        <button class="btn sec" id="btnAddCountdown" type="button" style="padding:5px 11px" data-i18n="btn_add_cd">+ Добавить отсчёт</button>
+      </h2>
+      <div class="row" style="margin-bottom:8px">
+        <label style="margin:0" data-i18n="cd_default_win">Окно по умолчанию (дней):</label>
+        <input id="cdWindowDays" type="number" min="0" max="365" style="width:90px">
+      </div>
+      <div id="countdownEditor"></div>
     </div>
 
     <div class="card">
@@ -300,6 +307,13 @@ const I18N = {
     kind_all_day: "Весь день",
     kind_at_time: "В час",
     countdown_card: "Обратный отсчёт (countdown)",
+    btn_add_cd: "+ Добавить отсчёт",
+    cd_default_win: "Окно по умолчанию (дней):",
+    ph_cd_date: "MM-DD / YYYY-MM-DD",
+    ph_cd_name: "Название (Новый год)",
+    ph_cd_gen: "Род. падеж (Нового года)",
+    ph_cd_win: "За N дн.",
+    ph_cd_today: "Текст в сам день (необяз.)",
     render_card: "Периоды дня и расписание рендера",
     btn_save_sched: "Сохранить расписание и время",
     btn_reset_sched: "Сбросить расписание к YAML",
@@ -373,6 +387,13 @@ const I18N = {
     kind_all_day: "All day",
     kind_at_time: "At time",
     countdown_card: "Countdowns (countdown)",
+    btn_add_cd: "+ Add countdown",
+    cd_default_win: "Default window (days):",
+    ph_cd_date: "MM-DD / YYYY-MM-DD",
+    ph_cd_name: "Name (e.g. Новый год)",
+    ph_cd_gen: "Genitive (e.g. Нового года)",
+    ph_cd_win: "Window (days)",
+    ph_cd_today: "Custom day-of text (optional)",
     render_card: "Dayparts & render schedule",
     btn_save_sched: "Save schedule & timing",
     btn_reset_sched: "Reset schedule to YAML",
@@ -421,7 +442,7 @@ function applyLang(lang) {
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
   document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
-  document.querySelectorAll(".sched-day").forEach(w => {
+  document.querySelectorAll("#weeklyEditor .sched-day").forEach(w => {
     const code = w.dataset.day;
     w.querySelector(".day-label").textContent = `${t("days")[code]} (${code})`;
     w.querySelector(".day-add").textContent = t("add_event");
@@ -436,6 +457,11 @@ function applyLang(lang) {
     sel.options[0].textContent = t("kind_all_day");
     sel.options[1].textContent = t("kind_at_time");
   });
+  document.querySelectorAll(".cd-date").forEach(i => { i.placeholder = t("ph_cd_date"); });
+  document.querySelectorAll(".cd-name").forEach(i => { i.placeholder = t("ph_cd_name"); });
+  document.querySelectorAll(".cd-gen").forEach(i => { i.placeholder = t("ph_cd_gen"); });
+  document.querySelectorAll(".cd-win").forEach(i => { i.placeholder = t("ph_cd_win"); });
+  document.querySelectorAll(".cd-today").forEach(i => { i.placeholder = t("ph_cd_today"); });
   if (DATA) {
     renderStatus(DATA);
     renderModelChips();
@@ -577,7 +603,7 @@ function fillForms(d) {
 
   renderWeekly(cfg.schedule || {});
   renderDates(cfg.schedule || {});
-  document.getElementById("countdownJson").value = JSON.stringify(cfg.countdown || {}, null, 2);
+  renderCountdowns(cfg.countdown || {});
 
   const dp = cfg.dayparts || {};
   document.getElementById("dpMorning").value = dp.morning || "05:00";
@@ -740,6 +766,34 @@ function renderDates(sched) {
 
 document.getElementById("btnAddDate").onclick = () => appendDateCard("", [{}]);
 
+function appendCountdownRow(ev = {}) {
+  const box = document.getElementById("countdownEditor");
+  const row = document.createElement("div");
+  row.className = "cd-item";
+  const extra = {};
+  for (const [k, v] of Object.entries(ev)) {
+    if (!["date","name","name_gen","window_days","today_text"].includes(k)) extra[k] = v;
+  }
+  row.dataset.extra = JSON.stringify(extra);
+  const win = ev.window_days !== undefined && ev.window_days !== null ? Number(ev.window_days) : "";
+  row.innerHTML = `<input class="cd-date" placeholder="${t("ph_cd_date")}" value="${(ev.date || "").replace(/"/g,'&quot;')}">
+    <input class="cd-name" placeholder="${t("ph_cd_name")}" value="${(ev.name || "").replace(/"/g,'&quot;')}">
+    <input class="cd-gen" placeholder="${t("ph_cd_gen")}" value="${(ev.name_gen || "").replace(/"/g,'&quot;')}">
+    <input class="cd-win" type="number" min="0" max="365" title="${t("ph_cd_win")}" placeholder="${t("ph_cd_win")}" value="${win}">
+    <input class="cd-today" placeholder="${t("ph_cd_today")}" value="${(ev.today_text || "").replace(/"/g,'&quot;')}">
+    <button type="button" class="btn ghost" style="padding:6px">×</button>`;
+  row.querySelector("button").onclick = () => row.remove();
+  box.appendChild(row);
+}
+
+function renderCountdowns(cd) {
+  document.getElementById("cdWindowDays").value = cd.window_days ?? 30;
+  document.getElementById("countdownEditor").innerHTML = "";
+  (cd.events || []).forEach(ev => appendCountdownRow(ev));
+}
+
+document.getElementById("btnAddCountdown").onclick = () => appendCountdownRow({});
+
 function collectAiSections() {
   const lprov = document.getElementById("llmProvider").value;
   const model = document.getElementById("llmModel").value.trim();
@@ -819,7 +873,27 @@ function collectSchedSections() {
     if (!rows.length) return;
     dates[day] = card.querySelector(".di-replace").checked ? {replace: true, items: rows} : rows;
   });
-  const countdown = JSON.parse(document.getElementById("countdownJson").value || "{}");
+  const cdEvents = [];
+  document.querySelectorAll("#countdownEditor .cd-item").forEach(r => {
+    const date = r.querySelector(".cd-date").value.trim();
+    const name = r.querySelector(".cd-name").value.trim();
+    if (!date && !name) return;
+    let ev = {};
+    try { ev = JSON.parse(r.dataset.extra || "{}"); } catch (_) {}
+    ev.date = date;
+    ev.name = name;
+    const gen = r.querySelector(".cd-gen").value.trim();
+    const winRaw = r.querySelector(".cd-win").value.trim();
+    const todayText = r.querySelector(".cd-today").value.trim();
+    if (gen) ev.name_gen = gen; else delete ev.name_gen;
+    if (winRaw !== "") ev.window_days = Number(winRaw); else delete ev.window_days;
+    if (todayText) ev.today_text = todayText; else delete ev.today_text;
+    cdEvents.push(ev);
+  });
+  const countdown = {
+    window_days: Number(document.getElementById("cdWindowDays").value || 0),
+    events: cdEvents,
+  };
   return {
     schedule: {weekly, dates},
     countdown,
