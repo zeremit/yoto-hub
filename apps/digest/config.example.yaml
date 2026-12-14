@@ -134,6 +134,20 @@ schedule:
       replace: true
       items:
         - title: садика нет, готовимся к Новому году
+  # Select holidays exported by `yoto_common.holidays` (catholic, orthodox, polish,
+  # or custom plugins configured under top-level `holidays.providers`).
+  # holidays:
+  #   - id: "polish:trzech_kroli"
+  #     enabled: true
+  #     day_off: true
+  #     notify_days: 3
+  #   - id: "catholic:boze_cialo"
+  #     enabled: true
+  #     day_off: true
+  #     notify_days: 2
+
+# holidays:
+#   providers: ["my_pkg:CustomTradition"]
 
 # --- Countdowns -------------------------------------------------------------
 countdown:
@@ -141,7 +155,7 @@ countdown:
   events:
     - name: Новый год           # nominative: "Завтра Новый год!"
       name_gen: Нового года     # genitive:   "До Нового года осталось ..."
-      date: "01-01"             # MM-DD (yearly) or YYYY-MM-DD (once)
+      date: "01-01"             # MM-DD, YYYY-MM-DD, <tradition>:<slug>, or easter[±N]
       # window_days: 14         # optional per-event override
     - name: день рождения мамы
       name_gen: дня рождения мамы

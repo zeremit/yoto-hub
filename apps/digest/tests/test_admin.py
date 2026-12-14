@@ -65,11 +65,19 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     assert client.post("/admin/auth/dev", data={"password": "pw"}, follow_redirects=False).status_code == 302
     assert client.get("/admin").status_code == 200
 
-    # API state masks secrets cleanly and provides model presets
+    # API state masks secrets cleanly, provides model presets and holiday catalog
     st = client.get("/admin/api/state").json()
     assert "api_key" not in st["config"]["llm"]["gemini"]
     assert st["keys_configured"]["gemini"] is True
     assert "gemini-3.5-flash-lite" in st["config"]["admin"]["models"]["gemini"]
+    cat_ids = {h["id"] for h in st["holiday_catalog"]}
+    assert {"polish:trzech_kroli", "catholic:boze_cialo", "orthodox:easter"} <= cat_ids
+
+    # Admin HTML exposes holidays checklist, URL-hash tabs, and safe transcript box
+    html = client.get("/admin").text
+    assert 'id="holidaysEditor"' in html
+    assert 'TAB_TO_HASH' in html
+    assert '<pre id="transcriptBox">' in html
 
     # Save overrides (models + active model)
     res = client.post("/admin/api/config", json={"sections": {
@@ -83,23 +91,39 @@ def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
     assert loaded["llm"]["gemini"]["model"] == "gemini-3.5-flash-lite"
     assert loaded["llm"]["gemini"]["api_key"] == "secret-key"
 
-    # Schedule and countdown save cleanly as dicts (with per-event window_days)
+    # Schedule (with holidays) and countdown (with catalog holiday ID & window_days) save cleanly
     sched_res = client.post("/admin/api/config", json={"sections": {
-        "schedule": {"weekly": {"monday": [{"time": "18:00", "title": "шахматы"}]}, "dates": {}},
-        "countdown": {"window_days": 30, "events": [{"name": "Новый год", "date": "01-01", "window_days": 14}]},
+        "schedule": {
+            "weekly": {"monday": [{"time": "18:00", "title": "шахматы"}]},
+            "dates": {},
+            "holidays": [{"id": "polish:trzech_kroli", "enabled": True, "day_off": True, "notify_days": 3}],
+        },
+        "countdown": {
+            "window_days": 30,
+            "events": [
+                {"name": "Новый год", "date": "01-01", "window_days": 14},
+                {"name": "Пасха", "name_gen": "Пасхи", "date": "catholic:easter"},
+            ],
+        },
     }})
     assert sched_res.status_code == 200
     assert "monday" in r.store.load()["schedule"]["weekly"]
+    assert r.store.load()["schedule"]["holidays"][0]["id"] == "polish:trzech_kroli"
     assert r.store.load()["countdown"]["events"][0]["window_days"] == 14
 
-    # Invalid dayparts time and invalid countdown date -> 422
+    # Invalid dayparts time, invalid countdown date, and unknown holiday ID -> 422
     bad = client.post("/admin/api/config", json={"section": "dayparts", "data": {"morning": "99:99"}})
     assert bad.status_code == 422
     bad_cd = client.post("/admin/api/config", json={
         "section": "countdown",
-        "data": {"window_days": 30, "events": [{"name": "Test", "date": "99-99"}]},
+        "data": {"window_days": 30, "events": [{"name": "Test", "date": "catholic:no_such"}]},
     })
     assert bad_cd.status_code == 422
+    bad_hol = client.post("/admin/api/config", json={
+        "section": "schedule",
+        "data": {"weekly": {}, "dates": {}, "holidays": [{"id": "mars:day"}]},
+    })
+    assert bad_hol.status_code == 422
 
     # Refresh via admin API forwards no-cache
     calls = []

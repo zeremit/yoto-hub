@@ -319,3 +319,37 @@ def test_failing_block_is_skipped():
 def test_fallback_uses_name_or_custom_text():
     assert "Тима" in fallback_segments({"child": {"name": "Тима"}})[0].text
     assert fallback_segments({"fallback": {"text": "X"}})[0].text == "X"
+
+
+def test_movable_holidays_in_schedule_and_countdown():
+    cfg = {
+        "schedule": {
+            "weekly": {"thursday": [{"time": "08:30", "title": "садик"}]},
+            "holidays": [
+                {"id": "catholic:boze_cialo", "enabled": True, "day_off": True, "notify_days": 3},
+            ],
+        },
+        "countdown": {
+            "window_days": 15,
+            "events": [
+                {"name": "католическая Пасха", "name_gen": "католической Пасхи", "date": "catholic:easter"},
+                {"name": "православная Пасха", "name_gen": "православной Пасхи", "date": "orthodox:easter"},
+            ],
+        },
+    }
+    # Thursday 2026-06-04 is Boze Cialo: day_off replaces regular kindergarten
+    ctx_bc = make_ctx(dt.date(2026, 6, 4), cfg)
+    assert has_kindergarten(ctx_bc) is False
+    bc_text = " ".join(s.text for s in schedule(ctx_bc, {}))
+    assert "садика нет" in bc_text and "Божьего Тела" in bc_text
+
+    # 2026-06-02 (2 days before Boze Cialo): advance notice fires ("Послезавтра")
+    notice_text = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 6, 2), cfg), {}))
+    assert "Послезавтра" in notice_text and "Божьего Тела" in notice_text
+
+    # Countdown before Easter 2026-04-05 (Catholic) and 2026-04-12 (Orthodox)
+    cd_text = " ".join(s.text for s in countdown(make_ctx(dt.date(2026, 4, 2), cfg), {}))
+    assert "три дня" in cd_text and "десять дней" in cd_text
+
+    # After 2026 Catholic Easter passes, it automatically rolls forward to 2027-03-28 (out of 15d window)
+    assert countdown(make_ctx(dt.date(2026, 4, 6), cfg), {"max_items": 2})[0].text.startswith("До православной Пасхи")

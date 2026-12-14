@@ -20,9 +20,10 @@ ALLOWED_SECTIONS = frozenset({
     "dayparts",
     "schedule",
     "countdown",
+    "holidays",
     "admin",
 })
-DEEP_MERGE_SECTIONS = frozenset({"llm", "writer", "tts", "render", "dayparts", "admin"})
+DEEP_MERGE_SECTIONS = frozenset({"llm", "writer", "tts", "render", "dayparts", "holidays", "admin"})
 SECRET_KEYS = frozenset({"api_key", "secret_token", "client_secret"})
 
 

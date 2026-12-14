@@ -9,6 +9,7 @@ from typing import Any, Optional
 from digest.blocks import block
 from digest.core import Context, Segment
 from digest.daypart import DaypartCfg, daypart_of, parse_hhmm, target_date_of
+from yoto_common.holidays import HolidayDef, get_holiday, next_date_spec, resolve_date_for_year
 from yoto_common.ru_text import WEEKDAY_KEYS, WEEKDAYS, cardinal, date_words, plural, time_words
 
 
@@ -19,10 +20,69 @@ def _item_time(item: dict) -> str:
     return str(item.get("time") or "").strip()
 
 
+def _resolved_holidays(config: dict[str, Any]) -> list[tuple[dict, Optional[HolidayDef]]]:
+    """Enabled `schedule.holidays` entries paired with their catalog definition."""
+    cfg = config.get("schedule", {}) or {}
+    out: list[tuple[dict, Optional[HolidayDef]]] = []
+    for entry in cfg.get("holidays") or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("enabled") is False:
+            continue
+        h_id = str(entry.get("id") or "").strip()
+        if not h_id:
+            continue
+        out.append((entry, get_holiday(h_id, config)))
+    return out
+
+
+def _holiday_item(entry: dict, h_def: Optional[HolidayDef]) -> tuple[dict, bool]:
+    title = str(entry.get("title") or "").strip()
+    day_off = bool(entry.get("day_off")) if "day_off" in entry else bool(h_def and h_def.default_day_off)
+    if not title:
+        if h_def is not None:
+            title = f"{h_def.name}, садика нет" if day_off and not h_def.default_title else h_def.default_schedule_title()
+        else:
+            title = str(entry.get("id"))
+    item: dict[str, Any] = {"all_day": True, "title": title}
+    if entry.get("note"):
+        item["note"] = entry["note"]
+    if entry.get("notify_days"):
+        item["notify_days"] = int(entry["notify_days"])
+    return item, day_off
+
+
+def _is_holiday_day_off(config: dict[str, Any], date: dt.date) -> bool:
+    for entry, h_def in _resolved_holidays(config):
+        h_id = str(entry["id"]).strip()
+        try:
+            d = resolve_date_for_year(h_id, date.year, config)
+        except ValueError:
+            continue
+        if d == date:
+            _, day_off = _holiday_item(entry, h_def)
+            if day_off:
+                return True
+    return False
+
+
 def items_for_date(config: dict[str, Any], date: dt.date) -> list[dict]:
     cfg = config.get("schedule", {}) or {}
     weekly = (cfg.get("weekly") or {}).get(WEEKDAY_KEYS[date.weekday()], []) or []
     items = list(weekly)
+
+    for entry, h_def in _resolved_holidays(config):
+        h_id = str(entry["id"]).strip()
+        try:
+            d = resolve_date_for_year(h_id, date.year, config)
+        except ValueError:
+            continue
+        if d == date:
+            h_item, day_off = _holiday_item(entry, h_def)
+            if day_off:
+                items = []
+            items.append(h_item)
+
     special = (cfg.get("dates") or {}).get(date.isoformat())
     if isinstance(special, dict):
         if special.get("replace"):
@@ -79,17 +139,20 @@ def next_event_at(config: dict[str, Any], now: dt.datetime) -> Optional[dt.datet
     return min(candidates) if candidates else None
 
 
-def has_kindergarten(ctx: Context) -> bool:
-    """True if target date includes kindergarten (from schedule if configured, else Mon–Fri)."""
-    cfg = ctx.config.get("schedule") or {}
-    target = ctx.target_date
+def has_kindergarten_on(config: dict[str, Any], target: dt.date) -> bool:
+    """True if `target` includes kindergarten (from schedule if configured, else Mon–Fri)."""
+    cfg = config.get("schedule") or {}
     if not cfg.get("weekly") and not cfg.get("dates"):
-        return target.weekday() < 5
-    for item in items_for_date(ctx.config, target):
+        return target.weekday() < 5 and not _is_holiday_day_off(config, target)
+    for item in items_for_date(config, target):
         title = str(item.get("title", "")).lower()
         if ("садик" in title or "przedszkole" in title) and "нет" not in title:
             return True
     return False
+
+
+def has_kindergarten(ctx: Context) -> bool:
+    return has_kindergarten_on(ctx.config, ctx.target_date)
 
 
 def _format_item(item: dict, bring_prefix: str = "Не забудь взять") -> Segment:
@@ -111,7 +174,7 @@ def _format_item(item: dict, bring_prefix: str = "Не забудь взять")
 
 def upcoming_notices(config: dict[str, Any], today: dt.date,
                      exclude_date: Optional[dt.date] = None) -> list[tuple[dt.date, dict]]:
-    """Dated events with `notify_days > 0` whose window includes `today` (excluding `exclude_date`)."""
+    """Dated events & holidays with `notify_days > 0` whose window includes `today`."""
     dates_cfg = (config.get("schedule") or {}).get("dates") or {}
     out: list[tuple[dt.date, dict]] = []
     for raw_date, entry in sorted(dates_cfg.items()):
@@ -129,6 +192,26 @@ def upcoming_notices(config: dict[str, Any], today: dt.date,
             notify = int(item.get("notify_days") or 0)
             if notify > 0 and days <= notify:
                 out.append((ev_date, item))
+
+    tomorrow = today + dt.timedelta(days=1)
+    for entry, h_def in _resolved_holidays(config):
+        notify = int(entry.get("notify_days") or 0)
+        if notify <= 0:
+            continue
+        try:
+            ev_date = next_date_spec(str(entry["id"]).strip(), tomorrow, config)
+        except ValueError:
+            continue
+        if ev_date is None or ev_date <= today:
+            continue
+        if exclude_date is not None and ev_date == exclude_date:
+            continue
+        days = (ev_date - today).days
+        if days <= notify:
+            h_item, _ = _holiday_item(entry, h_def)
+            out.append((ev_date, h_item))
+
+    out.sort(key=lambda pair: (pair[0], _item_time(pair[1])))
     return out
 
 

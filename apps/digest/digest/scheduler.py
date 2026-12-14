@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from digest.blocks.countdown import active_events
-from digest.blocks.schedule import items_for_date, split_by_time, upcoming_notices
+from digest.blocks.schedule import has_kindergarten_on, items_for_date, split_by_time, upcoming_notices
 from digest.daypart import DaypartCfg, daypart_of, next_boundary_after, parse_hhmm, target_date_of
 
 
@@ -149,10 +149,7 @@ def active_config_digest(config: dict[str, Any], now: dt.datetime) -> str:
         "blocks": active_blocks,
         "schedule_plan": plan,
         "schedule_notices": notices,
-        "kindergarten_hint": dp == "morning" and any(
-            "садик" in str(i.get("title", "")).lower() or "przedszkole" in str(i.get("title", "")).lower()
-            for i in items_for_date(config, target)
-        ),
+        "kindergarten_hint": dp == "morning" and has_kindergarten_on(config, target),
         "countdown": active_cd,
         "writer": {"provider": wr_prov, "opts": wr_cfg.get(wr_prov if wr_prov == "llm" else "options")},
         "llm": {"provider": llm_prov, "opts": llm_cfg.get(llm_prov)} if wr_prov == "llm" else None,

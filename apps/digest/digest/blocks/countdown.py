@@ -5,26 +5,27 @@ countdown:
   events:
     - name: Новый год          # nominative: "Завтра Новый год!"
       name_gen: Нового года    # genitive:   "До Нового года осталось ..."
-      date: "01-01"            # MM-DD (yearly) or YYYY-MM-DD (once)
+      date: "01-01"            # MM-DD, YYYY-MM-DD, <tradition>:<slug>, or easter[±N]
 """
 
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any, Optional
 
 from digest.blocks import block
 from digest.core import Context, Segment
+from yoto_common.holidays import get_holiday, next_date_spec
 from yoto_common.ru_text import cardinal, plural
 
 
-def next_occurrence(spec: str, today: dt.date) -> dt.date | None:
-    parts = [int(p) for p in str(spec).split("-")]
-    if len(parts) == 3:
-        d = dt.date(*parts)
-        return d if d >= today else None
-    month, day = parts
-    d = dt.date(today.year, month, day)
-    return d if d >= today else dt.date(today.year + 1, month, day)
+def next_occurrence(
+    spec: str, today: dt.date, config: dict[str, Any] | None = None
+) -> dt.date | None:
+    d = next_date_spec(spec, today, config)
+    if d is None or d < today:
+        return None
+    return d
 
 
 def active_events(config: dict[str, Any], today: dt.date,
@@ -37,7 +38,7 @@ def active_events(config: dict[str, Any], today: dt.date,
         if not isinstance(ev, dict) or not ev.get("date"):
             continue
         try:
-            d = next_occurrence(ev["date"], today)
+            d = next_occurrence(ev["date"], today, config)
         except (ValueError, TypeError):
             continue
         if d is None:
@@ -46,7 +47,15 @@ def active_events(config: dict[str, Any], today: dt.date,
         ev_window = int(ev_win_raw) if ev_win_raw not in (None, "") else base_window
         days = (d - today).days
         if days <= ev_window:
-            upcoming.append((days, ev))
+            h = get_holiday(str(ev["date"]), config)
+            merged = dict(ev)
+            if h is not None:
+                merged.setdefault("name", h.name)
+                if not merged.get("name"):
+                    merged["name"] = h.name
+                if not merged.get("name_gen"):
+                    merged["name_gen"] = h.name_gen
+            upcoming.append((days, merged))
     upcoming.sort(key=lambda x: x[0])
     return upcoming
 

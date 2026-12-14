@@ -181,3 +181,15 @@ def test_active_config_digest_ignores_future_and_ui_edits():
         "countdown": {"window_days": 30, "events": [{"name": "Лето", "date": "06-01", "window_days": 200}]},
     }
     assert active_config_digest(cd_active, now_day) != d0
+
+    # Distant future holiday in schedule.holidays does NOT trigger a re-render, whereas in-window notice DOES
+    far_hol = {
+        **base,
+        "schedule": {**base["schedule"], "holidays": [{"id": "catholic:boze_cialo", "enabled": True, "day_off": True, "notify_days": 3}]},
+    }
+    assert active_config_digest(far_hol, now_day) == d0
+    near_hol = {
+        **base,
+        "schedule": {**base["schedule"], "holidays": [{"id": "catholic:wigilia", "enabled": True, "day_off": True, "notify_days": 12}]},
+    }
+    assert active_config_digest(near_hol, now_day) != d0

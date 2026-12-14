@@ -64,6 +64,19 @@
   .dbtbl th,.dbtbl td{border:1px solid var(--border);padding:7px 9px;text-align:left;vertical-align:top}
   .dbtbl th{background:var(--in);color:var(--muted);font-weight:600;white-space:nowrap}
   .dbtbl td pre{border:0;padding:0;background:transparent;font-size:12px}
+  .hol-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .hol-chip{padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--in);color:var(--muted);cursor:pointer;font-size:12px;font-weight:600}
+  .hol-chip.active{border-color:var(--accent);background:rgba(56,189,248,.16);color:#bae6fd}
+  .hol-group-title{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:10px 0 6px}
+  .hol-row{display:grid;grid-template-columns:minmax(220px,1.5fr) auto 1fr 86px;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--in);margin-bottom:6px}
+  .hol-row.off{opacity:.8}
+  .hol-main{display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:0}
+  .hol-main input[type=checkbox]{width:auto;margin-top:3px}
+  .hol-name{font-size:13px;font-weight:600;color:var(--text)}
+  .hol-meta{font-size:11px;color:var(--muted);margin-top:2px}
+  .hol-dayoff{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap;margin:0;cursor:pointer}
+  .hol-dayoff input{width:auto}
+  @media(max-width:720px){.hol-row{grid-template-columns:1fr 1fr}.hol-main{grid-column:span 2}}
 </style>
 </head>
 <body>
@@ -102,7 +115,7 @@
     </div>
     <div class="card">
       <h2 data-i18n="transcript_title">Текст последнего выпуска (episode.txt)</h2>
-      <pre id="transcriptBox" data-i18n="loading">Загрузка...</pre>
+      <pre id="transcriptBox">Загрузка...</pre>
     </div>
   </section>
 
@@ -213,6 +226,12 @@
     </div>
 
     <div class="card">
+      <h2><span data-i18n="holidays_card">Праздники и выходные (schedule.holidays)</span></h2>
+      <div id="holidayFilters" class="hol-filters"></div>
+      <div id="holidaysEditor"></div>
+    </div>
+
+    <div class="card">
       <h2><span><span data-i18n="countdown_card">Обратный отсчёт (countdown)</span> <span id="ov-countdown" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></span>
         <button class="btn sec" id="btnAddCountdown" type="button" style="padding:5px 11px" data-i18n="btn_add_cd">+ Добавить отсчёт</button>
       </h2>
@@ -220,6 +239,7 @@
         <label style="margin:0" data-i18n="cd_default_win">Окно по умолчанию (дней):</label>
         <input id="cdWindowDays" type="number" min="0" max="365" style="width:90px">
       </div>
+      <datalist id="holidayIdList"></datalist>
       <div id="countdownEditor"></div>
     </div>
 
@@ -252,7 +272,7 @@
       <h2><span><span data-i18n="db_title">SQLite база</span> (<span id="dbPathLabel">—</span>)</span>
         <button class="btn sec" id="btnReloadDb" type="button" style="padding:5px 11px" data-i18n="btn_reload_db">Обновить</button>
       </h2>
-      <div id="dbTablesBox" data-i18n="db_placeholder">Нажмите «БД», чтобы загрузить таблицы…</div>
+      <div id="dbTablesBox">Нажмите «БД», чтобы загрузить таблицы…</div>
     </div>
   </section>
 </div>
@@ -306,10 +326,14 @@ const I18N = {
     del_date: "Удалить дату",
     kind_all_day: "Весь день",
     kind_at_time: "В час",
+    holidays_card: "Праздники и выходные (schedule.holidays)",
+    hol_all: "Все",
+    hol_day_off: "Выходной",
+    hol_title_ph: "Своё название (необяз.)",
     countdown_card: "Обратный отсчёт (countdown)",
     btn_add_cd: "+ Добавить отсчёт",
     cd_default_win: "Окно по умолчанию (дней):",
-    ph_cd_date: "MM-DD / YYYY-MM-DD",
+    ph_cd_date: "MM-DD / YYYY-MM-DD / catholic:easter",
     ph_cd_name: "Название (Новый год)",
     ph_cd_gen: "Род. падеж (Нового года)",
     ph_cd_win: "За N дн.",
@@ -386,10 +410,14 @@ const I18N = {
     del_date: "Delete date",
     kind_all_day: "All day",
     kind_at_time: "At time",
+    holidays_card: "Holidays & days off (schedule.holidays)",
+    hol_all: "All",
+    hol_day_off: "Day off",
+    hol_title_ph: "Custom title (optional)",
     countdown_card: "Countdowns (countdown)",
     btn_add_cd: "+ Add countdown",
     cd_default_win: "Default window (days):",
-    ph_cd_date: "MM-DD / YYYY-MM-DD",
+    ph_cd_date: "MM-DD / YYYY-MM-DD / catholic:easter",
     ph_cd_name: "Name (e.g. Новый год)",
     ph_cd_gen: "Genitive (e.g. Нового года)",
     ph_cd_win: "Window (days)",
@@ -427,10 +455,14 @@ const I18N = {
 };
 
 const DAY_KEYS = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
+const TAB_TO_HASH = {deck: "control", ai: "ai", sched: "schedule", db: "db"};
+const HASH_TO_TAB = {control: "deck", deck: "deck", ai: "ai", schedule: "sched", sched: "sched", db: "db"};
 let LANG = localStorage.getItem("yoto_admin_lang") || ((navigator.language || "").toLowerCase().startsWith("ru") ? "ru" : "en");
 if (!I18N[LANG]) LANG = "ru";
 let DATA = null;
 let DB_DATA = null;
+let LAST_RENDERED_AT = null;
+let HOL_FILTER = "all";
 
 function t(key) { return (I18N[LANG] && I18N[LANG][key]) || I18N.ru[key] || key; }
 
@@ -462,11 +494,18 @@ function applyLang(lang) {
   document.querySelectorAll(".cd-gen").forEach(i => { i.placeholder = t("ph_cd_gen"); });
   document.querySelectorAll(".cd-win").forEach(i => { i.placeholder = t("ph_cd_win"); });
   document.querySelectorAll(".cd-today").forEach(i => { i.placeholder = t("ph_cd_today"); });
+  refreshHolidayI18n();
   if (DATA) {
-    renderStatus(DATA);
+    renderStatus(DATA, false);
     renderModelChips();
+  } else {
+    document.getElementById("transcriptBox").textContent = t("loading");
   }
-  if (DB_DATA) renderDb(DB_DATA);
+  if (DB_DATA) {
+    renderDb(DB_DATA);
+  } else {
+    document.getElementById("dbTablesBox").textContent = t("db_placeholder");
+  }
 }
 
 document.querySelectorAll(".lang button").forEach(btn => {
@@ -495,17 +534,45 @@ async function api(path, opts = {}) {
   return body;
 }
 
+function activateTab(tab, updateUrl = true) {
+  const btn = document.querySelector(`.tab[data-tab="${tab}"]`);
+  const panel = document.getElementById("tab-" + tab);
+  if (!btn || !panel) return;
+  document.querySelectorAll(".tab,.panel").forEach(x => x.classList.remove("active"));
+  btn.classList.add("active");
+  panel.classList.add("active");
+  if (updateUrl) {
+    const hash = "#" + (TAB_TO_HASH[tab] || tab);
+    if (window.location.hash !== hash) {
+      history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+    }
+  }
+  if (tab === "db") {
+    loadDb().catch(e => toast(t("err_prefix") + e.message));
+  } else if (tab === "deck" && DATA) {
+    refreshDeckState().catch(e => toast(t("err_prefix") + e.message));
+  }
+}
+
 document.querySelectorAll(".tab").forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll(".tab,.panel").forEach(x => x.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-    if (btn.dataset.tab === "db") loadDb().catch(e => toast(t("err_prefix") + e.message));
-  };
+  btn.onclick = () => activateTab(btn.dataset.tab, true);
+});
+window.addEventListener("hashchange", () => {
+  const key = (window.location.hash || "").replace(/^#/, "").toLowerCase();
+  const tab = HASH_TO_TAB[key] || "deck";
+  activateTab(tab, false);
 });
 
-function renderStatus(d) {
-  document.getElementById("userEmail").textContent = d.user.email || "";
+function updateOverrideBadges(overrides) {
+  const ov = new Set(overrides || []);
+  ["llm","writer","tts","schedule","countdown","render"].forEach(s => {
+    const b = document.getElementById("ov-" + s);
+    if (b) b.style.display = ov.has(s) ? "inline-block" : "none";
+  });
+}
+
+function renderStatus(d, forcePlayer = true) {
+  document.getElementById("userEmail").textContent = (d.user && d.user.email) || "";
   const st = d.state || {};
   const lr = st.last_render || {};
   const wr = lr.writer || {};
@@ -541,8 +608,12 @@ function renderStatus(d) {
     eb.style.display = "none";
   }
   document.getElementById("transcriptBox").textContent = d.transcript || t("empty");
+  const renderedAt = lr.rendered_at || null;
   const player = document.getElementById("player");
-  player.src = BASE + "/api/episode.mp3?t=" + Date.now();
+  if (forcePlayer || renderedAt !== LAST_RENDERED_AT || !player.getAttribute("src")) {
+    LAST_RENDERED_AT = renderedAt;
+    player.src = BASE + "/api/episode.mp3?t=" + Date.now();
+  }
 }
 
 function renderModelChips() {
@@ -578,11 +649,7 @@ function renderModelChips() {
 
 function fillForms(d) {
   const cfg = d.config || {};
-  const ov = new Set(d.overrides || []);
-  ["llm","writer","tts","schedule","countdown","render"].forEach(s => {
-    const b = document.getElementById("ov-" + s);
-    if (b) b.style.display = ov.has(s) ? "inline-block" : "none";
-  });
+  updateOverrideBadges(d.overrides);
 
   const llm = cfg.llm || {};
   const prov = llm.provider || "gemini";
@@ -603,6 +670,8 @@ function fillForms(d) {
 
   renderWeekly(cfg.schedule || {});
   renderDates(cfg.schedule || {});
+  renderHolidays(cfg.schedule || {}, d.holiday_catalog || []);
+  renderHolidayDatalist(d.holiday_catalog || []);
   renderCountdowns(cfg.countdown || {});
 
   const dp = cfg.dayparts || {};
@@ -766,6 +835,137 @@ function renderDates(sched) {
 
 document.getElementById("btnAddDate").onclick = () => appendDateCard("", [{}]);
 
+function holidayById(id) {
+  const cat = (DATA && DATA.holiday_catalog) || [];
+  return cat.find(h => h.id === id) || null;
+}
+
+function renderHolidayDatalist(catalog) {
+  const dl = document.getElementById("holidayIdList");
+  if (!dl) return;
+  dl.innerHTML = "";
+  (catalog || []).forEach(h => {
+    const opt = document.createElement("option");
+    opt.value = h.id;
+    opt.label = `${LANG === "en" ? h.label_en : h.label_ru} (${h.next_date})`;
+    dl.appendChild(opt);
+  });
+}
+
+function refreshHolidayI18n() {
+  document.querySelectorAll("#holidayFilters .hol-chip").forEach(chip => {
+    const trad = chip.dataset.tradition;
+    if (trad === "all") chip.textContent = t("hol_all");
+    else chip.textContent = LANG === "en" ? chip.dataset.labelEn : chip.dataset.labelRu;
+  });
+  document.querySelectorAll("#holidaysEditor .hol-group-title").forEach(h => {
+    h.textContent = LANG === "en" ? h.dataset.labelEn : h.dataset.labelRu;
+  });
+  document.querySelectorAll("#holidaysEditor .hol-row").forEach(row => {
+    const h = holidayById(row.dataset.id);
+    if (h) {
+      row.querySelector(".hol-name").textContent = LANG === "en" ? h.label_en : h.label_ru;
+      row.querySelector(".hol-title").placeholder = h.default_title || t("hol_title_ph");
+    }
+    row.querySelector(".hol-dayoff-lbl").textContent = t("hol_day_off");
+    row.querySelector(".hol-notify").placeholder = t("ph_notify");
+    row.querySelector(".hol-notify").title = t("ph_notify");
+  });
+  if (DATA) renderHolidayDatalist(DATA.holiday_catalog || []);
+}
+
+function applyHolidayFilter() {
+  document.querySelectorAll("#holidayFilters .hol-chip").forEach(c => {
+    c.classList.toggle("active", c.dataset.tradition === HOL_FILTER);
+  });
+  document.querySelectorAll("#holidaysEditor .hol-group").forEach(g => {
+    g.style.display = (HOL_FILTER === "all" || g.dataset.tradition === HOL_FILTER) ? "" : "none";
+  });
+}
+
+function renderHolidays(sched, catalog) {
+  const saved = new Map();
+  (sched.holidays || []).forEach(item => {
+    if (item && item.id) saved.set(String(item.id).trim(), item);
+  });
+  const groups = [];
+  const byTrad = new Map();
+  (catalog || []).forEach(h => {
+    if (!byTrad.has(h.tradition)) {
+      const grp = {
+        tradition: h.tradition,
+        label_ru: h.tradition_label_ru || h.tradition,
+        label_en: h.tradition_label_en || h.tradition,
+        items: [],
+      };
+      byTrad.set(h.tradition, grp);
+      groups.push(grp);
+    }
+    byTrad.get(h.tradition).items.push(h);
+  });
+
+  const filters = document.getElementById("holidayFilters");
+  filters.innerHTML = "";
+  const allChip = document.createElement("button");
+  allChip.type = "button";
+  allChip.className = "hol-chip";
+  allChip.dataset.tradition = "all";
+  allChip.textContent = t("hol_all");
+  allChip.onclick = () => { HOL_FILTER = "all"; applyHolidayFilter(); };
+  filters.appendChild(allChip);
+  groups.forEach(g => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "hol-chip";
+    chip.dataset.tradition = g.tradition;
+    chip.dataset.labelRu = g.label_ru;
+    chip.dataset.labelEn = g.label_en;
+    chip.textContent = LANG === "en" ? g.label_en : g.label_ru;
+    chip.onclick = () => { HOL_FILTER = g.tradition; applyHolidayFilter(); };
+    filters.appendChild(chip);
+  });
+
+  const box = document.getElementById("holidaysEditor");
+  box.innerHTML = "";
+  groups.forEach(g => {
+    const wrap = document.createElement("div");
+    wrap.className = "hol-group";
+    wrap.dataset.tradition = g.tradition;
+    const hdr = document.createElement("div");
+    hdr.className = "hol-group-title";
+    hdr.dataset.labelRu = g.label_ru;
+    hdr.dataset.labelEn = g.label_en;
+    hdr.textContent = LANG === "en" ? g.label_en : g.label_ru;
+    wrap.appendChild(hdr);
+
+    g.items.forEach(h => {
+      const cfg = saved.get(h.id);
+      const enabled = Boolean(cfg && cfg.enabled !== false);
+      const dayOff = cfg && "day_off" in cfg ? Boolean(cfg.day_off) : Boolean(h.default_day_off);
+      const customTitle = (cfg && cfg.title) || "";
+      const notify = cfg && cfg.notify_days ? Number(cfg.notify_days) : "";
+      const row = document.createElement("div");
+      row.className = "hol-row" + (enabled ? "" : " off");
+      row.dataset.id = h.id;
+      row.innerHTML = `<label class="hol-main">
+          <input class="hol-en" type="checkbox" ${enabled ? "checked" : ""}>
+          <div>
+            <div class="hol-name">${(LANG === "en" ? h.label_en : h.label_ru)}</div>
+            <div class="hol-meta"><code>${h.id}</code> · ${h.next_date} · ${h.rule}</div>
+          </div>
+        </label>
+        <label class="hol-dayoff"><input class="hol-dayoff-chk" type="checkbox" ${dayOff ? "checked" : ""}> <span class="hol-dayoff-lbl">${t("hol_day_off")}</span></label>
+        <input class="hol-title" placeholder="${(h.default_title || t("hol_title_ph")).replace(/"/g,'&quot;')}" value="${customTitle.replace(/"/g,'&quot;')}">
+        <input class="hol-notify" type="number" min="0" max="90" title="${t("ph_notify")}" placeholder="${t("ph_notify")}" value="${notify}">`;
+      const enChk = row.querySelector(".hol-en");
+      enChk.onchange = () => row.classList.toggle("off", !enChk.checked);
+      wrap.appendChild(row);
+    });
+    box.appendChild(wrap);
+  });
+  applyHolidayFilter();
+}
+
 function appendCountdownRow(ev = {}) {
   const box = document.getElementById("countdownEditor");
   const row = document.createElement("div");
@@ -776,12 +976,21 @@ function appendCountdownRow(ev = {}) {
   }
   row.dataset.extra = JSON.stringify(extra);
   const win = ev.window_days !== undefined && ev.window_days !== null ? Number(ev.window_days) : "";
-  row.innerHTML = `<input class="cd-date" placeholder="${t("ph_cd_date")}" value="${(ev.date || "").replace(/"/g,'&quot;')}">
+  row.innerHTML = `<input class="cd-date" list="holidayIdList" placeholder="${t("ph_cd_date")}" value="${(ev.date || "").replace(/"/g,'&quot;')}">
     <input class="cd-name" placeholder="${t("ph_cd_name")}" value="${(ev.name || "").replace(/"/g,'&quot;')}">
     <input class="cd-gen" placeholder="${t("ph_cd_gen")}" value="${(ev.name_gen || "").replace(/"/g,'&quot;')}">
     <input class="cd-win" type="number" min="0" max="365" title="${t("ph_cd_win")}" placeholder="${t("ph_cd_win")}" value="${win}">
     <input class="cd-today" placeholder="${t("ph_cd_today")}" value="${(ev.today_text || "").replace(/"/g,'&quot;')}">
     <button type="button" class="btn ghost" style="padding:6px">×</button>`;
+  const dateInp = row.querySelector(".cd-date");
+  dateInp.addEventListener("change", () => {
+    const h = holidayById(dateInp.value.trim());
+    if (!h) return;
+    const nameInp = row.querySelector(".cd-name");
+    const genInp = row.querySelector(".cd-gen");
+    if (!nameInp.value.trim()) nameInp.value = h.name;
+    if (!genInp.value.trim()) genInp.value = h.name_gen;
+  });
   row.querySelector("button").onclick = () => row.remove();
   box.appendChild(row);
 }
@@ -890,12 +1099,26 @@ function collectSchedSections() {
     if (todayText) ev.today_text = todayText; else delete ev.today_text;
     cdEvents.push(ev);
   });
+  const holidays = [];
+  document.querySelectorAll("#holidaysEditor .hol-row").forEach(row => {
+    if (!row.querySelector(".hol-en").checked) return;
+    const item = {
+      id: row.dataset.id,
+      enabled: true,
+      day_off: row.querySelector(".hol-dayoff-chk").checked,
+    };
+    const title = row.querySelector(".hol-title").value.trim();
+    const notify = Number(row.querySelector(".hol-notify").value);
+    if (title) item.title = title;
+    if (notify > 0) item.notify_days = notify;
+    holidays.push(item);
+  });
   const countdown = {
     window_days: Number(document.getElementById("cdWindowDays").value || 0),
     events: cdEvents,
   };
   return {
-    schedule: {weekly, dates},
+    schedule: {weekly, dates, holidays},
     countdown,
     dayparts: {
       morning: document.getElementById("dpMorning").value.trim(),
@@ -919,8 +1142,23 @@ function collectSchedSections() {
 
 async function loadAll() {
   DATA = await api("/api/state");
-  renderStatus(DATA);
+  renderStatus(DATA, false);
   fillForms(DATA);
+}
+
+async function refreshDeckState() {
+  const latest = await api("/api/state");
+  if (!DATA) DATA = latest;
+  else {
+    DATA.user = latest.user;
+    DATA.state = latest.state;
+    DATA.health = latest.health;
+    DATA.transcript = latest.transcript;
+    DATA.overrides = latest.overrides;
+    DATA.holiday_catalog = latest.holiday_catalog;
+  }
+  renderStatus(DATA, false);
+  updateOverrideBadges(DATA.overrides);
 }
 
 async function doRefresh(noCache) {
@@ -1048,8 +1286,13 @@ async function loadDb() {
 
 document.getElementById("btnReloadDb").onclick = () => loadDb().then(() => toast(t("toast_db_reloaded")));
 
+const initialHashKey = (window.location.hash || "").replace(/^#/, "").toLowerCase();
+const initialTab = HASH_TO_TAB[initialHashKey] || "deck";
+activateTab(initialTab, false);
 applyLang(LANG);
-loadAll().catch(e => toast(e.message));
+loadAll().then(() => {
+  if (initialTab === "db") loadDb().catch(e => toast(t("err_prefix") + e.message));
+}).catch(e => toast(e.message));
 </script>
 </body>
 </html>

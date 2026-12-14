@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
-import re
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -12,8 +11,10 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from digest.daypart import parse_hhmm
+from digest.episode import tz_of
 from digest.service import Renderer
 from digest.store import ALLOWED_SECTIONS, _strip_secrets
+from yoto_common.holidays import get_holiday, is_valid_date_spec, serialize_catalog
 from yoto_common.web_auth import AdminAuthConfig, read_session, require_session
 
 NO_CACHE = {"Cache-Control": "no-store, max-age=0"}
@@ -33,19 +34,24 @@ DEFAULT_MODELS = {
 }
 
 
-def _validate_countdown_date(raw: Any) -> str:
+def _validate_countdown_date(raw: Any, config: dict[str, Any] | None = None) -> str:
     s = str(raw or "").strip()
-    if re.fullmatch(r"\d{2}-\d{2}", s):
-        month, day = map(int, s.split("-"))
-        dt.date(2024, month, day)  # allow 02-29
-        return s
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
-        dt.date.fromisoformat(s)
-        return s
-    raise ValueError("expected MM-DD or YYYY-MM-DD")
+    if not is_valid_date_spec(s, config):
+        raise ValueError("expected MM-DD, YYYY-MM-DD, <tradition>:<slug>, or easter[±N]")
+    return s
 
 
-def _validate_section(section: str, data: Any) -> Any:
+def _validate_non_negative_int(value: Any, field_name: str) -> None:
+    if value in (None, ""):
+        return
+    try:
+        if int(value) < 0:
+            raise ValueError("must be >= 0")
+    except (ValueError, TypeError) as e:
+        raise HTTPException(status_code=422, detail=f"Invalid {field_name}: {e}") from e
+
+
+def _validate_section(section: str, data: Any, config: dict[str, Any] | None = None) -> Any:
     if section not in ALLOWED_SECTIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported section: {section}")
     if section == "dayparts":
@@ -76,12 +82,7 @@ def _validate_section(section: str, data: Any) -> Any:
     elif section == "countdown":
         if not isinstance(data, dict):
             raise HTTPException(status_code=422, detail="countdown must be an object")
-        if "window_days" in data and data["window_days"] not in (None, ""):
-            try:
-                if int(data["window_days"]) < 0:
-                    raise ValueError("must be >= 0")
-            except (ValueError, TypeError) as e:
-                raise HTTPException(status_code=422, detail=f"Invalid countdown.window_days: {e}") from e
+        _validate_non_negative_int(data.get("window_days"), "countdown.window_days")
         events = data.get("events", [])
         if not isinstance(events, list):
             raise HTTPException(status_code=422, detail="countdown.events must be a list")
@@ -89,18 +90,31 @@ def _validate_section(section: str, data: Any) -> Any:
             if not isinstance(ev, dict) or not str(ev.get("name", "")).strip():
                 raise HTTPException(status_code=422, detail=f"countdown.events[{idx}] must have name")
             try:
-                _validate_countdown_date(ev.get("date"))
+                _validate_countdown_date(ev.get("date"), config)
             except ValueError as e:
                 raise HTTPException(status_code=422, detail=f"Invalid date in countdown.events[{idx}]: {e}") from e
-            if "window_days" in ev and ev["window_days"] not in (None, ""):
-                try:
-                    if int(ev["window_days"]) < 0:
-                        raise ValueError("must be >= 0")
-                except (ValueError, TypeError) as e:
-                    raise HTTPException(
-                        status_code=422, detail=f"Invalid window_days in countdown.events[{idx}]: {e}"
-                    ) from e
-    elif section in ("llm", "writer", "tts", "schedule", "admin") and not isinstance(data, dict):
+            _validate_non_negative_int(ev.get("window_days"), f"countdown.events[{idx}].window_days")
+    elif section == "schedule":
+        if not isinstance(data, dict):
+            raise HTTPException(status_code=422, detail="schedule must be an object")
+        holidays = data.get("holidays")
+        if holidays is not None:
+            if not isinstance(holidays, list):
+                raise HTTPException(status_code=422, detail="schedule.holidays must be a list")
+            for idx, item in enumerate(holidays):
+                if not isinstance(item, dict) or not str(item.get("id", "")).strip():
+                    raise HTTPException(status_code=422, detail=f"schedule.holidays[{idx}] must have id")
+                h_id = str(item["id"]).strip()
+                if get_holiday(h_id, config) is None:
+                    raise HTTPException(status_code=422, detail=f"Unknown holiday id in schedule.holidays[{idx}]: {h_id}")
+                _validate_non_negative_int(item.get("notify_days"), f"schedule.holidays[{idx}].notify_days")
+    elif section == "holidays":
+        if not isinstance(data, dict):
+            raise HTTPException(status_code=422, detail="holidays must be an object")
+        provs = data.get("providers")
+        if provs is not None and (not isinstance(provs, list) or not all(isinstance(p, str) for p in provs)):
+            raise HTTPException(status_code=422, detail="holidays.providers must be a list of strings")
+    elif section in ("llm", "writer", "tts", "admin") and not isinstance(data, dict):
         raise HTTPException(status_code=422, detail=f"{section} must be an object")
     return data
 
@@ -147,6 +161,7 @@ def create_admin_router(renderer: Renderer, auth_cfg_fn: Callable[[], AdminAuthC
         session = require_session(request, auth_cfg_fn())
         raw_cfg = renderer.store.load()
         safe_cfg, keys = _effective_config_for_ui(raw_cfg)
+        today = dt.datetime.now(tz_of(raw_cfg)).date()
         transcript = renderer.transcript.read_text(encoding="utf-8") if renderer.transcript.exists() else ""
         return JSONResponse({
             "user": {"email": session.get("email"), "name": session.get("name")},
@@ -154,6 +169,7 @@ def create_admin_router(renderer: Renderer, auth_cfg_fn: Callable[[], AdminAuthC
             "health": renderer.health(),
             "transcript": transcript,
             "config": safe_cfg,
+            "holiday_catalog": serialize_catalog(today, raw_cfg),
             "overrides": sorted(renderer.store.overrides().keys()),
             "keys_configured": keys,
         }, headers=NO_CACHE)
@@ -167,11 +183,17 @@ def create_admin_router(renderer: Renderer, auth_cfg_fn: Callable[[], AdminAuthC
         updates = body.get("sections") if "sections" in body else {body.get("section"): body.get("data")}
         if not isinstance(updates, dict) or not updates:
             raise HTTPException(status_code=400, detail="Missing section data")
-        ver = 0
-        for section, data in updates.items():
+        eff_cfg = renderer.store.load()
+        if isinstance(updates.get("holidays"), dict):
+            eff_cfg["holidays"] = updates["holidays"]
+        ordered = sorted(updates.items(), key=lambda kv: 0 if kv[0] == "holidays" else 1)
+        validated_updates: list[tuple[str, Any]] = []
+        for section, data in ordered:
             if not isinstance(section, str):
                 raise HTTPException(status_code=400, detail="Invalid section name")
-            validated = _validate_section(section, data)
+            validated_updates.append((section, _validate_section(section, data, eff_cfg)))
+        ver = 0
+        for section, validated in validated_updates:
             ver = renderer.store.save_section(section, validated)
         renderer.kick()
         return {"ok": True, "version": ver}
