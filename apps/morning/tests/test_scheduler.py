@@ -70,6 +70,7 @@ def test_render_due_on_daypart_and_schedule_change():
     assert render_due(at("08:10"), m, 100, CFG, daypart="morning", schedule_key="k1") is None
     assert render_due(at("08:31"), m, 100, CFG, daypart="morning", schedule_key="k2") == "schedule"
     assert render_due(at("12:01"), m, 100, CFG, daypart="day", schedule_key="k2") == "daypart"
+    assert render_due(at("08:10"), m, 100, CFG, daypart="morning", schedule_key="k1", config_version=1) == "config"
 
 
 @pytest.mark.parametrize("now,last,expected", [

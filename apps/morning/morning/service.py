@@ -22,6 +22,7 @@ from morning.config import load_config
 from morning.daypart import DaypartCfg, daypart_of, target_date_of
 from morning.episode import build_episode, fallback_segments, tz_of
 from morning.scheduler import RenderCfg, RenderMeta, choose_file, next_render_at, render_due
+from morning.store import ConfigStore
 from yoto_common import prune_old_files
 from yoto_common.audio import duration_seconds, render_mp3, segments_to_text
 from yoto_common.tts import TTSProvider, create_provider
@@ -49,6 +50,7 @@ class Settings:
 class Renderer:
     def __init__(self, settings: Settings):
         self.settings = settings
+        self.store = ConfigStore(settings.config_path, settings.data_dir / "morning.db")
         self.out_dir = settings.data_dir / "out"
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self.episode = self.out_dir / "episode.mp3"
@@ -68,13 +70,13 @@ class Renderer:
 
     # --- config & helpers -------------------------------------------------
     def config(self) -> dict[str, Any]:
-        return load_config(self.settings.config_path)  # re-read: edits apply without restart
+        return self.store.load()  # re-read YAML + SQLite overrides without restart
 
     def config_mtime(self) -> float:
-        try:
-            return self.settings.config_path.stat().st_mtime
-        except FileNotFoundError:
-            return 0.0
+        return self.store.yaml_mtime()
+
+    def config_version(self) -> tuple[float, int]:
+        return self.store.version()
 
     def now(self, config: dict[str, Any]) -> dt.datetime:
         return dt.datetime.now(tz_of(config))
@@ -105,7 +107,7 @@ class Renderer:
             self.rendering = True
             try:
                 started = time.monotonic()
-                mtime = self.config_mtime()
+                mtime, db_ver = self.config_version()
                 config = self.config()
                 self.ensure_fallback(config)
                 now = self.now(config)
@@ -126,6 +128,7 @@ class Renderer:
                     rendered_at=now.isoformat(timespec="seconds"),
                     render_seconds=round(time.monotonic() - started, 2),
                     config_mtime=mtime,
+                    config_version=db_ver,
                     reason=reason,
                     duration_seconds=duration_seconds(self.episode),
                     daypart=dp,
@@ -169,10 +172,11 @@ class Renderer:
         now = self.now(config)
         dp = daypart_of(now, DaypartCfg.from_config(config))
         skey = active_schedule_key(config, now)
+        mtime, db_ver = self.config_version()
         reason = render_due(
-            now, self.meta(), self.config_mtime(),
+            now, self.meta(), mtime,
             RenderCfg.from_config(config), self.episode.exists(),
-            daypart=dp, schedule_key=skey,
+            daypart=dp, schedule_key=skey, config_version=db_ver,
         )
         if reason and not self.lock.locked():
             self.render(reason)

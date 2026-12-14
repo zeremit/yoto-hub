@@ -56,6 +56,7 @@ class RenderMeta:
     rendered_at: str  # ISO datetime with offset
     render_seconds: float
     config_mtime: float
+    config_version: int = 0
     reason: str = ""
     duration_seconds: Optional[float] = None
     daypart: str = ""
@@ -90,14 +91,15 @@ def _in_window(t: dt.time, cfg: RenderCfg) -> bool:
 
 def render_due(now: dt.datetime, last: Optional[RenderMeta], config_mtime: float,
                cfg: RenderCfg, episode_exists: bool = True,
-               daypart: str = "", schedule_key: str = "") -> Optional[str]:
+               daypart: str = "", schedule_key: str = "",
+               config_version: int = 0) -> Optional[str]:
     """Return why a render is due, or None."""
     if last is None or not episode_exists:
         return "missing"
     last_at = last.rendered_dt.astimezone(now.tzinfo)
     if last_at.date() != now.date():
         return "new_day"
-    if config_mtime > last.config_mtime:
+    if config_mtime > last.config_mtime or config_version > last.config_version:
         return "config"
     if daypart and last.daypart != daypart:
         return "daypart"

@@ -18,7 +18,7 @@ and a song (skipped at bedtime).
 | S4 | Weekend / holiday | "Ура, выходной!" (morning/day), no kindergarten mentions anywhere |
 | S5 | NAS was off / cold start | Tap plays the short fallback immediately; fresh episode is ready within a minute |
 | S6 | Internet / LLM down | Weather omitted if API fails; LLM writer falls back to templates without breaking playback |
-| S7 | Parent edits config / previews | Changes apply within ~30 s; `episode.txt`, `refresh`, and `state` endpoints available |
+| S7 | Parent edits config / previews | Changes apply within ~30 s via `morning.yaml` or `/morning/admin` (`ConfigStore`); `episode.txt`, `refresh`, `state`, and `/admin` available |
 
 ## Functional requirements
 | ID | Block / Feature | Requirement | Acceptance criteria |
@@ -41,7 +41,8 @@ and a song (skipped at bedtime).
 | R-1 | Re-render on: missing file, new day, config edit, daypart change, remaining-schedule change (an event just passed), or weather check interval |
 | R-2 | Weather check interval: configurable inside morning window (default 20 min, 06:00–10:00) and daytime interval (default 60 min, 10:00–22:00) |
 | R-3 | Serving (`episode.mp3`) never renders; stale/missing -> `fallback.mp3` + background kick |
-| R-4 | Render state persisted in `data/out/meta.json` (includes `daypart` and `schedule_key`) |
+| R-4 | Render state persisted in `data/out/meta.json` (includes `daypart`, `schedule_key`, and `config_version`) |
+| R-5 | `ConfigStore` overlays SQLite overrides (`data/morning.db`) onto read-only YAML without storing `.env` secrets |
 
 ## Non-functional requirements
 | ID | Requirement |
@@ -59,5 +60,7 @@ and a song (skipped at bedtime).
 | GET/HEAD | `/{token}/episode.mp3` | Stream for the Yoto card |
 | GET | `/{token}/episode.txt` | Transcript of the current episode |
 | GET | `/{token}/state` | Current JSON state: `serving`, `daypart`, `target_date`, `last_render` (`rendered_at`, `writer` incl. `fallback`, `tts`), `weather`, `schedule` |
-| GET | `/{token}/refresh` | Re-render now (waits), returns transcript |
+| GET | `/{token}/refresh` | Re-render now (waits; `?no-cache=true` bypasses `text-cache`), returns transcript |
 | GET | `/health` | Render status: `fresh`, `daypart`, `rendered_at`, `render_seconds`, `next_render`, … |
+| GET | `/admin`, `/admin/login`, `/admin/auth/*` | Parent admin UI & Google OAuth login (fail-closed if auth env vars are unset) |
+| GET/POST | `/admin/api/state`, `/admin/api/config`, `/admin/api/config/reset`, `/admin/api/refresh`, `/admin/api/episode.mp3` | Cookie-authenticated parent API for models, settings, schedule, manual refresh & audio preview |

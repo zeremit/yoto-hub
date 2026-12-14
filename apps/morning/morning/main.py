@@ -15,14 +15,20 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, PlainTextResponse
 
+from morning.admin import create_admin_router
 from morning.service import Renderer, Settings
+from yoto_common.web_auth import AdminAuthConfig, create_auth_router
 
 NO_CACHE = {"Cache-Control": "no-store, max-age=0"}
 
 
-def create_app(settings: Optional[Settings] = None, start_background: bool = True) -> FastAPI:
+def create_app(settings: Optional[Settings] = None, start_background: bool = True,
+               auth_cfg: Optional[AdminAuthConfig] = None) -> FastAPI:
     settings = settings or Settings.from_env()
     renderer = Renderer(settings)
+    cfg_fn = (lambda: auth_cfg) if auth_cfg is not None else (
+        lambda: AdminAuthConfig.from_env(fallback_secret=settings.token)
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -34,6 +40,8 @@ def create_app(settings: Optional[Settings] = None, start_background: bool = Tru
 
     app = FastAPI(title="yoto-hub: morning", docs_url=None, redoc_url=None, lifespan=lifespan)
     app.state.renderer = renderer
+    app.include_router(create_auth_router(cfg_fn))
+    app.include_router(create_admin_router(renderer, cfg_fn))
 
     def check(token: str) -> None:
         if not secrets.compare_digest(token.encode(), settings.token.encode()):

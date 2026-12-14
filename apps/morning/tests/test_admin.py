@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from morning.main import create_app
+from morning.service import Settings
+from yoto_common.web_auth import AdminAuthConfig
+
+TOKEN = "t" * 32
+
+
+@pytest.fixture
+def admin_env(tmp_path):
+    cfg = tmp_path / "config.yaml"
+    cfg.write_text(
+        """
+child:
+  name: Тима
+timezone: Europe/Warsaw
+llm:
+  provider: gemini
+  gemini:
+    api_key: secret-key
+    model: gemini-3.8-flash
+    thinking_level: low
+writer:
+  provider: llm
+tts:
+  provider: piper
+""",
+        encoding="utf-8",
+    )
+    auth = AdminAuthConfig(session_secret="test-secret", dev_password="pw")
+    app = create_app(
+        Settings(config_path=cfg, data_dir=tmp_path / "data", token=TOKEN),
+        start_background=False,
+        auth_cfg=auth,
+    )
+    with TestClient(app) as client:
+        yield client, app.state.renderer
+
+
+def test_admin_requires_auth_and_fails_closed(tmp_path):
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text("child: {name: Тима}\n", encoding="utf-8")
+    app = create_app(
+        Settings(config_path=cfg, data_dir=tmp_path / "data", token=TOKEN),
+        start_background=False,
+        auth_cfg=AdminAuthConfig(),
+    )
+    with TestClient(app) as c:
+        assert c.get("/admin").status_code == 503
+        assert c.get("/admin/api/state").status_code == 503
+
+
+def test_admin_state_save_reset_and_refresh(admin_env, monkeypatch):
+    client, r = admin_env
+
+    # Unauthenticated -> redirects page, 401 on API
+    assert client.get("/admin", follow_redirects=False).status_code == 302
+    assert client.get("/admin/api/state").status_code == 401
+
+    # Login
+    assert client.post("/admin/auth/dev", data={"password": "pw"}, follow_redirects=False).status_code == 302
+    assert client.get("/admin").status_code == 200
+
+    # API state masks secrets cleanly and provides model presets
+    st = client.get("/admin/api/state").json()
+    assert "api_key" not in st["config"]["llm"]["gemini"]
+    assert st["keys_configured"]["gemini"] is True
+    assert "gemini-3.5-flash-lite" in st["config"]["admin"]["models"]["gemini"]
+
+    # Save overrides (models + active model)
+    res = client.post("/admin/api/config", json={"sections": {
+        "llm": {"provider": "gemini", "gemini": {"model": "gemini-3.5-flash-lite", "thinking_level": "minimal"}},
+        "admin": {"models": {"gemini": ["gemini-3.5-flash-lite", "custom-model"]}},
+    }})
+    assert res.status_code == 200 and res.json()["version"] == 2
+    assert r.wake.is_set()
+
+    loaded = r.store.load()
+    assert loaded["llm"]["gemini"]["model"] == "gemini-3.5-flash-lite"
+    assert loaded["llm"]["gemini"]["api_key"] == "secret-key"
+
+    # Invalid dayparts time -> 422
+    bad = client.post("/admin/api/config", json={"section": "dayparts", "data": {"morning": "99:99"}})
+    assert bad.status_code == 422
+
+    # Refresh via admin API forwards no-cache
+    calls = []
+
+    def fake_render(reason="manual", *, no_cache=False):
+        calls.append(no_cache)
+        r.transcript.write_text("admin transcript", encoding="utf-8")
+
+    monkeypatch.setattr(r, "render", fake_render)
+    rf = client.post("/admin/api/refresh?no-cache=true")
+    assert rf.status_code == 200 and rf.json()["transcript"] == "admin transcript"
+    assert calls == [True]
+
+    # Reset llm override back to YAML
+    assert client.post("/admin/api/config/reset", json={"section": "llm"}).status_code == 200
+    assert r.store.load()["llm"]["gemini"]["model"] == "gemini-3.8-flash"

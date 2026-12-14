@@ -27,6 +27,12 @@ services:
       - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
       - OPENAI_MODEL=${OPENAI_MODEL:-}
       - GOOGLE_TTS_API_KEY=${GOOGLE_TTS_API_KEY:-}
+      - ADMIN_GOOGLE_CLIENT_ID=${ADMIN_GOOGLE_CLIENT_ID:-}
+      - ADMIN_GOOGLE_CLIENT_SECRET=${ADMIN_GOOGLE_CLIENT_SECRET:-}
+      - ADMIN_ALLOWED_EMAILS=${ADMIN_ALLOWED_EMAILS:-}
+      - ADMIN_PUBLIC_URL=${ADMIN_PUBLIC_URL:-}
+      - ADMIN_SESSION_SECRET=${ADMIN_SESSION_SECRET:-}
+      - ADMIN_DEV_PASSWORD=${ADMIN_DEV_PASSWORD:-}
     volumes:
       - ./apps/morning/config.yaml:/config/config.yaml:ro
       - ./data/morning:/data

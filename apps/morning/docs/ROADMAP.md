@@ -7,7 +7,8 @@
 - [x] Pluggable text writer (`local` templates default, optional `llm` with automatic fallback; ADR 0004)
 - [x] Daypart-aware digest (`morning` / `day` / `evening` / `night` tomorrow-plan mode, `/{token}/state`, independent weather LLM cache; ADR 0005)
 - [x] Automatic daily cleanup of unused `tts-cache/` and `text-cache/` files (`render.cache_days`, refreshes `mtime` on cache hits)
-- [x] Tests: blocks, scheduler, writer, API
+- [x] Admin UI `/morning/admin` with Google OAuth login & `ConfigStore` (YAML + SQLite overrides for models, prompts, TTS, schedule)
+- [x] Tests: blocks, scheduler, writer, store, admin, API
 
 ## Next
 - [ ] Verify streaming on the 1st-gen player; tune `length_scale` and pauses by ear
@@ -27,9 +28,6 @@
   - derive `tts.warm_up(langs)` from config instead of hardcoded `["ru", "pl"]`;
   - allow configured `lang` tags in `LLMWriter` validation + add `en` voice defaults for Piper/Google.
 - [ ] Calendar source for one-off events (iCal URL: Google / Synology / iCloud)
-- [ ] **Admin UI with auth & pluggable `ConfigStore` (YAML + SQLite):**
-  - extract `ConfigStore` (`load()`, `version()`, `save()`) from `service.py` / `scheduler.py` (replacing raw `config_mtime`) so schedule, countdowns, and words/riddles can move to SQLite (or a hybrid YAML + SQLite store) while secrets stay in `.env`;
-  - mobile-friendly parents' web UI (`/morning/admin`) protected by login + signed cookie (or separate subdomain with NPM Access List).
 - [ ] **Listening history & playback progress in SQLite (HTTP + Yoto MQTT `device/{deviceId}/data/events`):**
   - combine HTTP stream fetches (`GET /{token}/episode.mp3`, separate from `/{token}/preview.mp3`) with live Yoto MQTT `playbackStatus`, `position`, and `trackLength` (verify 1st-gen player support and disable card resume so new renders start from `0s`);
   - record per-block timestamp offsets during `render_mp3` to know which blocks (weather, word, riddle) were actually heard vs cut short;
