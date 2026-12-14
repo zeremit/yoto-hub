@@ -1,10 +1,10 @@
-# Morning (Day Digest) — Specification
+# Digest (Day Digest) — Specification
 
 - **Status:** Active, deployed on Synology
 - **Owner:** parents · **Listener:** Tima, 6, Warsaw, Russian-speaking family, Polish kindergarten
 
 ## Goal
-A Yoto card "Доброе утро" that acts as a **live digest for the moment it is tapped**:
+A Yoto card "Дайджест дня" that acts as a **live digest for the moment it is tapped**:
 greeting adapted to the time of day, relevant weather and clothing advice, only upcoming
 events (or tomorrow's plan after 20:00), countdowns, a Polish word of the day, a riddle,
 and a song (skipped at bedtime).
@@ -26,7 +26,7 @@ and a song (skipped at bedtime).
 | FR-1 | `daypart` | Classify `now` into `morning` (05:00), `day` (12:00), `evening` (17:00), `night` (20:00); compute `target_date` (tomorrow for 20:00–23:59, today for 00:00–04:59) | `20:30` -> `night`, tomorrow; `01:00` -> `night`, today |
 | FR-2 | `greeting` / `goodbye` | Adapt RU & PL greetings/goodbyes to `daypart`; weekday/weekend remarks on daytime modes | `evening` -> `Miłego wieczoru!`; `night` -> `Dobranoc!` |
 | FR-3 | `weather` | Open-Meteo `forecast_days: 2`; today's current/max in `morning`/`day`/`evening`, tomorrow's min/max in `night`; clothing & snow/rain tips (`has_kindergarten`) | Temperatures in words; snow tip skips kindergarten on weekends/holidays/day/evening |
-| FR-4 | `schedule` | In `morning`/`day`/`evening`, show only items with `time > now.time()` (plus untimed items); in `night`, show `target_date` (tomorrow) items; dated items with `notify_days > 0` emit advance reminders `N` days ahead (default `0`, skipped when `event_date == target_date`); handle "no items" vs "all done for today" | At 18:05, 18:00 chess is omitted; at 20:10, tomorrow's plan is read; `notify_days: 5` reminds `Через N дней / Послезавтра / Завтра — ...` |
+| FR-4 | `schedule` | Distinguish **all-day** (`all_day: true` or omitted `time`) from **timed** (`HH:MM`) events; in `morning`/`day`/`evening`, keep all-day items and items with `time > now.time()`; in `night`, show `target_date` (tomorrow) items; dated items with `notify_days > 0` emit advance reminders `N` days ahead (default `0`, skipped when `event_date == target_date`, speaking time if timed); handle "no items" vs "all done for today" | At 18:05, 18:00 chess is omitted while all-day events stay; at 20:10, tomorrow's plan is read; `notify_days: 5` reminds `Через N дней / Послезавтра / Завтра [в …] — ...` |
 | FR-5 | `countdown` | Yearly (`MM-DD`) or one-off (`YYYY-MM-DD`) events within `window_days`; max 2 | "До Рождества осталось одиннадцать дней." / "Завтра …!" / custom `today_text` |
 | FR-6 | `polish_word` | 6+ bilingual-level Polish idiom, school/science word, or RU/PL false friend from `data/polish_words.yaml` in the morning, with short recap in `day`/`evening` (`recap_in`), skipped at `night` | `lang="pl"` segments; morning includes example, day/evening recaps without example, night omitted |
 | FR-7 | `riddle` | One riddle per day from `data/riddles_ru.yaml`, pause to think, answer; morning only (`dayparts: [morning]`) | Pause = `think_seconds` (default 4); omitted in `day`, `evening`, `night` |
@@ -34,6 +34,10 @@ and a song (skipped at bedtime).
 | FR-9 | blocks | Configurable order via `blocks:`; optional `dayparts: [...]` filter per block; failing block skipped and logged | Blocks outside their `dayparts` are skipped cleanly |
 | FR-10 | phrasing | Phrase variants chosen deterministically per `(date, daypart)` | Consistent within the same daypart |
 | FR-11 | `writer` | Pluggable text writer (`local` default, or `llm`). `llm` rewrites `main` and `weather` separately, each cached on disk and falling back to templates on error | Weather change does not re-call LLM for `main` |
+| FR-12 | `admin` auth | Protect `/admin*` via Google OAuth2 (`ADMIN_GOOGLE_CLIENT_ID`/`SECRET`, verified email in `ADMIN_ALLOWED_EMAILS`, `ADMIN_PUBLIC_URL` for Caddy prefix) or optional `ADMIN_DEV_PASSWORD`, issuing a 30-day HMAC-signed `HttpOnly` cookie; fail-closed (`503`) if unconfigured | Unauthenticated `/admin` -> `302 /admin/login`; API -> `401`; non-whitelisted Gmail -> `403` |
+| FR-13 | `ConfigStore` | Overlay SQLite section overrides (`data/digest.db`: `config_overrides`, `store_meta.config_version`) onto `:ro` `digest.yaml` (preserving `${ENV_VAR}` secrets, stripping `api_key` on write); expose section reset to YAML defaults | Saving a section bumps `config_version`, triggers `render_due`, never leaks or stores `.env` keys |
+| FR-14 | `admin` UI | Four-tab web UI (`Control` / `AI, models & voice` / `Schedule & countdowns` / `DB`): status/errors with timestamps, `episode.txt` + audio player, `refresh` / `?no-cache=true`, editable model presets (`admin.models`), weekly & dated forms (`All day`/`At time`, `notify_days`, `replace`), raw SQLite table viewer | All saves validate inputs (`HH:MM` -> `422` on invalid); `DB` tab renders all non-internal SQLite tables |
+| FR-15 | `admin` i18n | `RU \| EN` UI-only switcher persisted in `localStorage` (browser language fallback on first visit) across both `/admin/login` and `/admin`, preserving digest content untouched and not losing unsaved form edits on toggle | Switching `RU ↔ EN` translates labels, weekdays, placeholders, and toasts without reloading the page |
 
 ## Rendering & serving (see ADR 0003 & 0005)
 | ID | Requirement |
@@ -63,4 +67,4 @@ and a song (skipped at bedtime).
 | GET | `/{token}/refresh` | Re-render now (waits; `?no-cache=true` bypasses `text-cache`), returns transcript |
 | GET | `/health` | Render status: `fresh`, `daypart`, `rendered_at`, `render_seconds`, `next_render`, … |
 | GET | `/admin`, `/admin/login`, `/admin/auth/*` | Parent admin UI & Google OAuth login (fail-closed if auth env vars are unset) |
-| GET/POST | `/admin/api/state`, `/admin/api/config`, `/admin/api/config/reset`, `/admin/api/refresh`, `/admin/api/episode.mp3` | Cookie-authenticated parent API for models, settings, schedule, manual refresh & audio preview |
+| GET/POST | `/admin/api/state`, `/admin/api/config`, `/admin/api/config/reset`, `/admin/api/refresh`, `/admin/api/episode.mp3`, `/admin/api/db` | Cookie-authenticated parent API for models, settings, schedule, manual refresh, audio preview & raw SQLite inspection |
