@@ -21,7 +21,14 @@ from digest.blocks.schedule import (
 from digest.config import load_config
 from digest.daypart import DaypartCfg, daypart_of, target_date_of
 from digest.episode import build_episode, fallback_segments, tz_of
-from digest.scheduler import RenderCfg, RenderMeta, choose_file, next_render_at, render_due
+from digest.scheduler import (
+    RenderCfg,
+    RenderMeta,
+    active_config_digest,
+    choose_file,
+    next_render_at,
+    render_due,
+)
 from digest.store import ConfigStore
 from yoto_common import prune_old_files
 from yoto_common.audio import duration_seconds, render_mp3, segments_to_text
@@ -113,6 +120,7 @@ class Renderer:
                 now = self.now(config)
                 dp = daypart_of(now, DaypartCfg.from_config(config))
                 skey = active_schedule_key(config, now)
+                cfg_digest = active_config_digest(config, now)
                 log.info("Render started (%s/%s%s)", dp, reason, ", no-cache" if no_cache else "")
                 segments, extra = build_episode(config, now, work_dir=self.settings.data_dir, no_cache=no_cache)
                 tts_provider = self.tts(config)
@@ -129,6 +137,7 @@ class Renderer:
                     render_seconds=round(time.monotonic() - started, 2),
                     config_mtime=mtime,
                     config_version=db_ver,
+                    config_digest=cfg_digest,
                     reason=reason,
                     duration_seconds=duration_seconds(self.episode),
                     daypart=dp,
@@ -173,10 +182,11 @@ class Renderer:
         dp = daypart_of(now, DaypartCfg.from_config(config))
         skey = active_schedule_key(config, now)
         mtime, db_ver = self.config_version()
+        cfg_digest = active_config_digest(config, now)
         reason = render_due(
             now, self.meta(), mtime,
             RenderCfg.from_config(config), self.episode.exists(),
-            daypart=dp, schedule_key=skey, config_version=db_ver,
+            daypart=dp, schedule_key=skey, config_version=db_ver, config_digest=cfg_digest,
         )
         if reason and not self.lock.locked():
             self.render(reason)

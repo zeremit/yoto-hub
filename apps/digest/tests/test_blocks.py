@@ -175,6 +175,8 @@ def test_weather_block_survives_api_error():
 
 def test_clothes_rain_vs_wet_snow():
     assert any("дождевик" in t for t in clothes(10, 61, 80, 12))
+    cold_rain = " ".join(clothes(-4, 61, 80, 2, tomorrow=True))
+    assert "зонтик" in cold_rain and "резиновые сапоги" not in cold_rain and "дождевик" not in cold_rain
     tips = clothes(3, 71, 80, 5)
     assert any("мокрый снег" in t for t in tips) and not any("дождевик" in t for t in tips)
 

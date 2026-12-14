@@ -18,14 +18,14 @@ and a song (skipped at bedtime).
 | S4 | Weekend / holiday | "Ура, выходной!" (morning/day), no kindergarten mentions anywhere |
 | S5 | NAS was off / cold start | Tap plays the short fallback immediately; fresh episode is ready within a minute |
 | S6 | Internet / LLM down | Weather omitted if API fails; LLM writer falls back to templates without breaking playback |
-| S7 | Parent edits config / previews | Changes apply within ~30 s via `digest.yaml` or `/digest/admin` (`ConfigStore`); `episode.txt`, `refresh`, `state`, and `/admin` available |
+| S7 | Parent edits config / previews | Changes affecting the current episode apply within ~30 s via `digest.yaml` or `/digest/admin` (`ConfigStore`), while future-only or UI-only edits do not trigger an immediate re-render; `episode.txt`, `refresh`, `state`, and `/admin` available |
 
 ## Functional requirements
 | ID | Block / Feature | Requirement | Acceptance criteria |
 |---|---|---|---|
 | FR-1 | `daypart` | Classify `now` into `morning` (05:00), `day` (12:00), `evening` (17:00), `night` (20:00); compute `target_date` (tomorrow for 20:00–23:59, today for 00:00–04:59) | `20:30` -> `night`, tomorrow; `01:00` -> `night`, today |
 | FR-2 | `greeting` / `goodbye` | Adapt RU & PL greetings/goodbyes to `daypart`; weekday/weekend remarks on daytime modes | `evening` -> `Miłego wieczoru!`; `night` -> `Dobranoc!` |
-| FR-3 | `weather` | Open-Meteo `forecast_days: 2`; today's current/max in `morning`/`day`/`evening`, tomorrow's min/max in `night`; clothing & snow/rain tips (`has_kindergarten`) | Temperatures in words; snow tip skips kindergarten on weekends/holidays/day/evening |
+| FR-3 | `weather` | Open-Meteo `forecast_days: 2`; today's current/max in `morning`/`day`/`evening`, tomorrow's min/max in `night`; clothing & snow/rain tips (`has_kindergarten`; rubber boots/raincoat only when `temp > 4°C`, otherwise umbrella & waterproof shoes) | Temperatures in words; snow tip skips kindergarten on weekends/holidays/day/evening; freezing/near-freezing rain never suggests rubber boots |
 | FR-4 | `schedule` | Distinguish **all-day** (`all_day: true` or omitted `time`) from **timed** (`HH:MM`) events; in `morning`/`day`/`evening`, keep all-day items and items with `time > now.time()`; in `night`, show `target_date` (tomorrow) items; dated items with `notify_days > 0` emit advance reminders `N` days ahead (default `0`, skipped when `event_date == target_date`, speaking time if timed); handle "no items" vs "all done for today" | At 18:05, 18:00 chess is omitted while all-day events stay; at 20:10, tomorrow's plan is read; `notify_days: 5` reminds `Через N дней / Послезавтра / Завтра [в …] — ...` |
 | FR-5 | `countdown` | Yearly (`MM-DD`) or one-off (`YYYY-MM-DD`) events within `window_days`; max 2 | "До Рождества осталось одиннадцать дней." / "Завтра …!" / custom `today_text` |
 | FR-6 | `polish_word` | 6+ bilingual-level Polish idiom, school/science word, or RU/PL false friend from `data/polish_words.yaml` in the morning, with short recap in `day`/`evening` (`recap_in`), skipped at `night` | `lang="pl"` segments; morning includes example, day/evening recaps without example, night omitted |
@@ -35,17 +35,17 @@ and a song (skipped at bedtime).
 | FR-10 | phrasing | Phrase variants chosen deterministically per `(date, daypart)` | Consistent within the same daypart |
 | FR-11 | `writer` | Pluggable text writer (`local` default, or `llm`). `llm` rewrites `main` and `weather` separately, each cached on disk and falling back to templates on error | Weather change does not re-call LLM for `main` |
 | FR-12 | `admin` auth | Protect `/admin*` via Google OAuth2 (`ADMIN_GOOGLE_CLIENT_ID`/`SECRET`, verified email in `ADMIN_ALLOWED_EMAILS`, `ADMIN_PUBLIC_URL` for Caddy prefix) or optional `ADMIN_DEV_PASSWORD`, issuing a 30-day HMAC-signed `HttpOnly` cookie; fail-closed (`503`) if unconfigured | Unauthenticated `/admin` -> `302 /admin/login`; API -> `401`; non-whitelisted Gmail -> `403` |
-| FR-13 | `ConfigStore` | Overlay SQLite section overrides (`data/digest.db`: `config_overrides`, `store_meta.config_version`) onto `:ro` `digest.yaml` (preserving `${ENV_VAR}` secrets, stripping `api_key` on write); expose section reset to YAML defaults | Saving a section bumps `config_version`, triggers `render_due`, never leaks or stores `.env` keys |
+| FR-13 | `ConfigStore` | Overlay SQLite section overrides (`data/digest.db`: `config_overrides`, `store_meta.config_version`) onto `:ro` `digest.yaml` (preserving `${ENV_VAR}` secrets, stripping `api_key` on write); expose section reset to YAML defaults | Saving a section bumps `config_version` and kicks `render_due`, which re-renders only if the active `config_digest` changed; never leaks or stores `.env` keys |
 | FR-14 | `admin` UI | Four-tab web UI (`Control` / `AI, models & voice` / `Schedule & countdowns` / `DB`): status/errors with timestamps, `episode.txt` + audio player, `refresh` / `?no-cache=true`, editable model presets (`admin.models`), weekly & dated forms (`All day`/`At time`, `notify_days`, `replace`), raw SQLite table viewer | All saves validate inputs (`HH:MM` -> `422` on invalid); `DB` tab renders all non-internal SQLite tables |
 | FR-15 | `admin` i18n | `RU \| EN` UI-only switcher persisted in `localStorage` (browser language fallback on first visit) across both `/admin/login` and `/admin`, preserving digest content untouched and not losing unsaved form edits on toggle | Switching `RU ↔ EN` translates labels, weekdays, placeholders, and toasts without reloading the page |
 
 ## Rendering & serving (see ADR 0003 & 0005)
 | ID | Requirement |
 |---|---|
-| R-1 | Re-render on: missing file, new day, config edit, daypart change, remaining-schedule change (an event just passed), or weather check interval |
+| R-1 | Re-render on: missing file, new day, change in active `config_digest(config, now)` (covers only inputs affecting the current episode: active `daypart`/`target_date` schedule & active `notify_days` notices, in-window `countdown`, active `blocks`, `child`/`location`/`fallback`, active `writer`/`llm`/`tts`/`audio`/`music`), daypart change, remaining-schedule change (an event just passed), or weather check interval. Edits to future days/future `dates`, inactive providers, `admin.models`, or `render.*` timing do **not** trigger an immediate re-render |
 | R-2 | Weather check interval: configurable inside morning window (default 20 min, 06:00–10:00) and daytime interval (default 60 min, 10:00–22:00) |
 | R-3 | Serving (`episode.mp3`) never renders; stale/missing -> `fallback.mp3` + background kick |
-| R-4 | Render state persisted in `data/out/meta.json` (includes `daypart`, `schedule_key`, and `config_version`) |
+| R-4 | Render state persisted in `data/out/meta.json` (includes `daypart`, `schedule_key`, `config_version`, and `config_digest`) |
 | R-5 | `ConfigStore` overlays SQLite overrides (`data/digest.db`) onto read-only YAML without storing `.env` secrets |
 
 ## Non-functional requirements

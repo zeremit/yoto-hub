@@ -3,7 +3,14 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from digest.scheduler import RenderCfg, RenderMeta, choose_file, next_render_at, render_due
+from digest.scheduler import (
+    RenderCfg,
+    RenderMeta,
+    active_config_digest,
+    choose_file,
+    next_render_at,
+    render_due,
+)
 
 TZ = ZoneInfo("Europe/Warsaw")
 CFG = RenderCfg()  # 05:30 daily, window 06:00-10:00 every 20 min, daytime 10:00-22:00 every 60 min
@@ -111,3 +118,59 @@ def test_meta_roundtrip_and_backward_compat(tmp_path):
     loaded = RenderMeta.load(tmp_path / "old.json")
     assert loaded is not None and loaded.daypart == ""
     assert RenderMeta.load(tmp_path / "missing.json") is None
+
+
+def test_active_config_digest_ignores_future_and_ui_edits():
+    # DAY = 2026-12-15 (Tuesday)
+    base = {
+        "child": {"name": "Тима"},
+        "writer": {"provider": "llm", "llm": {"rewrite_weather": True}},
+        "llm": {"provider": "gemini", "gemini": {"model": "gemini-3.5-flash-lite"}, "openai": {"model": "gpt-4o-mini"}},
+        "tts": {"provider": "google", "google": {"speaking_rate": 0.95}, "piper": {"length_scale": 1.1}},
+        "admin": {"models": {"gemini": ["gemini-3.5-flash-lite"]}},
+        "render": {"cache_days": 14},
+        "schedule": {
+            "weekly": {"tuesday": [{"time": "16:00", "title": "логопед"}], "wednesday": []},
+            "dates": {"2026-12-25": [{"title": "подарки", "notify_days": 5}]},
+        },
+        "countdown": {"window_days": 30, "events": [{"name": "Лето", "date": "06-01"}]},
+    }
+    now_day = at("14:00")
+    d0 = active_config_digest(base, now_day)
+
+    # Editing future weekday, inactive openai/piper, admin chips, render.*, or out-of-window date/countdown keeps digest unchanged
+    future_only = {
+        **base,
+        "admin": {"models": {"gemini": ["gemini-3.5-flash-lite", "new-model"]}},
+        "render": {"cache_days": 7},
+        "llm": {**base["llm"], "openai": {"model": "other"}},
+        "tts": {**base["tts"], "piper": {"length_scale": 1.4}},
+        "schedule": {
+            "weekly": {**base["schedule"]["weekly"], "wednesday": [{"time": "17:00", "title": "бассейн"}]},
+            "dates": {"2026-12-25": [{"title": "подарки", "notify_days": 7}]},  # Dec 15 -> 10 days away > 7
+        },
+        "countdown": {"window_days": 30, "events": [{"name": "Лето", "date": "06-02"}]},
+    }
+    d_future = active_config_digest(future_only, now_day)
+    assert d_future == d0
+
+    m = RenderMeta(rendered_at=at("13:50").isoformat(), render_seconds=1.0,
+                   config_mtime=100.0, config_version=1, config_digest=d0,
+                   daypart="day", schedule_key="k")
+    # Even if version/mtime bumped, identical active digest does not trigger re-render
+    assert render_due(now_day, m, 200.0, CFG, daypart="day", schedule_key="k",
+                      config_version=99, config_digest=d_future) is None
+
+    # After 20:00 (night), target_date is Wednesday -> Wednesday change DOES change active digest
+    now_night = at("20:10")
+    assert active_config_digest(future_only, now_night) != active_config_digest(base, now_night)
+
+    # Enabling notify_days wide enough for today changes digest immediately
+    now_active_notice = {
+        **base,
+        "schedule": {**base["schedule"], "dates": {"2026-12-25": [{"title": "подарки", "notify_days": 12}]}},
+    }
+    d_notice = active_config_digest(now_active_notice, now_day)
+    assert d_notice != d0
+    assert render_due(now_day, m, 200.0, CFG, daypart="day", schedule_key="k",
+                      config_version=2, config_digest=d_notice) == "config"

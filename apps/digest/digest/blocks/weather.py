@@ -63,8 +63,12 @@ def clothes(temp: float, code: int, rain_prob: float, t_max: float,
         else:
             tips.append("Можно пойти гулять и слепить снеговика!")
     elif code in RAIN or rain_prob >= 50:
-        tips.append("Пригодятся резиновые сапоги и дождевик."
-                    if tomorrow else "Возьми резиновые сапоги и дождевик.")
+        if temp <= 4:
+            tips.append("Возьми зонтик и непромокаемую обувь."
+                        if not tomorrow else "Приготовь зонтик и непромокаемую обувь.")
+        else:
+            tips.append("Пригодятся резиновые сапоги и дождевик."
+                        if tomorrow else "Возьми резиновые сапоги и дождевик.")
     return tips
 
 
