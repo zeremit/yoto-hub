@@ -31,12 +31,6 @@ DEFAULT_MODELS = {
 }
 
 
-_DAY_ALIASES = {
-    "mon": "monday", "tue": "tuesday", "wed": "wednesday", "thu": "thursday",
-    "fri": "friday", "sat": "saturday", "sun": "sunday",
-}
-
-
 def _validate_section(section: str, data: Any) -> Any:
     if section not in ALLOWED_SECTIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported section: {section}")
@@ -67,11 +61,6 @@ def _validate_section(section: str, data: Any) -> Any:
                         raise HTTPException(status_code=422, detail=f"Invalid time in render.window.{key}: {e}") from e
     elif section in ("llm", "writer", "tts", "schedule", "countdown", "admin") and not isinstance(data, dict):
         raise HTTPException(status_code=422, detail=f"{section} must be an object")
-    if section == "schedule" and isinstance(data.get("weekly"), dict):
-        normalized = {}
-        for day_key, items in data["weekly"].items():
-            normalized[_DAY_ALIASES.get(day_key, day_key)] = items
-        data = {**data, "weekly": normalized}
     return data
 
 

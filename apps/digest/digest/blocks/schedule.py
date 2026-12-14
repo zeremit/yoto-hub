@@ -14,12 +14,8 @@ from yoto_common.ru_text import WEEKDAY_KEYS, WEEKDAYS, date_words, time_words
 
 def items_for_date(config: dict[str, Any], date: dt.date) -> list[dict]:
     cfg = config.get("schedule", {}) or {}
-    weekly_map = cfg.get("weekly") or {}
-    key = WEEKDAY_KEYS[date.weekday()]
-    weekly = weekly_map.get(key)
-    if weekly is None:
-        weekly = weekly_map.get(key[:3])
-    items = list(weekly or [])
+    weekly = (cfg.get("weekly") or {}).get(WEEKDAY_KEYS[date.weekday()], []) or []
+    items = list(weekly)
     special = (cfg.get("dates") or {}).get(date.isoformat())
     if isinstance(special, dict):
         if special.get("replace"):

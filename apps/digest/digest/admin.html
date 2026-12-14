@@ -430,7 +430,7 @@ function renderWeekly(sched) {
   const box = document.getElementById("weeklyEditor");
   box.innerHTML = "";
   for (const [code, label] of DAYS) {
-    const items = weekly[code] || weekly[code.slice(0, 3)] || [];
+    const items = weekly[code] || [];
     const wrap = document.createElement("div");
     wrap.className = "sched-day";
     wrap.dataset.day = code;
