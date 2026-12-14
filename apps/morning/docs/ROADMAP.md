@@ -30,9 +30,11 @@
 - [ ] **Admin UI with auth & pluggable `ConfigStore` (YAML + SQLite):**
   - extract `ConfigStore` (`load()`, `version()`, `save()`) from `service.py` / `scheduler.py` (replacing raw `config_mtime`) so schedule, countdowns, and words/riddles can move to SQLite (or a hybrid YAML + SQLite store) while secrets stay in `.env`;
   - mobile-friendly parents' web UI (`/morning/admin`) protected by login + signed cookie (or separate subdomain with NPM Access List).
-- [ ] **Listening history in SQLite (heard-once riddles & adaptive word recap):**
-  - log actual `GET /{token}/episode.mp3` plays (ignoring `HEAD`, short pause/resume debounces, and using a separate `/{token}/preview.mp3` for parent testing);
-  - only skip/advance the riddle and switch `polish_word` to recap *after* today's episode was actually played (so a late wake-up still gets the riddle and full word lesson);
+- [ ] **Listening history & playback progress in SQLite (HTTP + Yoto MQTT `device/{deviceId}/data/events`):**
+  - combine HTTP stream fetches (`GET /{token}/episode.mp3`, separate from `/{token}/preview.mp3`) with live Yoto MQTT `playbackStatus`, `position`, and `trackLength` (verify 1st-gen player support and disable card resume so new renders start from `0s`);
+  - record per-block timestamp offsets during `render_mp3` to know which blocks (weather, word, riddle) were actually heard vs cut short;
+  - only skip/advance the riddle and switch `polish_word` to recap once those blocks were actually heard (so partial listens keep unheard blocks for next time);
+  - when a digest is finished, optionally pre-render an immediate "repeat / no new news yet" variant (e.g. offer replay or bonus riddle/music instead of repeating the same news);
   - track render history (provider, fallback status, duration) for diagnostics.
 - [ ] Auto-play at wake-up time without a card (Yoto MQTT command) — may live in `remote`
 - [ ] **Dynamic 16×16 weather & temperature icon on the player screen:**
