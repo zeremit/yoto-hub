@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"strconv"
 	"strings"
@@ -52,18 +54,24 @@ func FromEnv() Config {
 			allowed[e] = true
 		}
 	}
+	digestToken := strings.TrimSpace(os.Getenv("DIGEST_SECRET_TOKEN"))
+	sessionSecret := strings.TrimSpace(os.Getenv("ADMIN_SESSION_SECRET"))
+	if sessionSecret == "" && digestToken != "" {
+		sum := sha256.Sum256([]byte("yoto-admin:" + digestToken))
+		sessionSecret = hex.EncodeToString(sum[:])
+	}
 	return Config{
 		DataDir:            envStr("DATA_DIR", "/data"),
 		HTTPPort:           envInt("HTTP_PORT", 8080),
 		MetricsPort:        envInt("METRICS_PORT", 0),
 		PublicURL:          strings.TrimRight(envStr("REMOTE_PUBLIC_URL", ""), "/"),
-		AdminSessionSecret: strings.TrimSpace(os.Getenv("ADMIN_SESSION_SECRET")),
+		AdminSessionSecret: sessionSecret,
 		AdminAllowedEmails: allowed,
 		AdminLoginURL:      envStr("ADMIN_LOGIN_URL", "/digest/admin/login"),
 		YotoClientID:       strings.TrimSpace(os.Getenv("YOTO_CLIENT_ID")),
 		YotoRefreshToken:   strings.TrimSpace(os.Getenv("YOTO_REFRESH_TOKEN")),
 		DigestURL:          strings.TrimRight(envStr("DIGEST_URL", "http://digest:8080"), "/"),
-		DigestToken:        strings.TrimSpace(os.Getenv("DIGEST_SECRET_TOKEN")),
+		DigestToken:        digestToken,
 		DigestStreamMatch:  envStr("DIGEST_STREAM_MATCH", "/digest/"),
 		RetentionDays:      envInt("RETENTION_DAYS", 7),
 	}
