@@ -97,17 +97,53 @@ def temperature_words(t: float) -> str:
     return f"{sign} {cardinal(abs(n))} {word}"
 
 
+_GEN_HOURS = {
+    2: "двух", 3: "трёх", 4: "четырёх", 5: "пяти", 6: "шести",
+    7: "семи", 8: "восьми", 9: "девяти", 10: "десяти", 11: "одиннадцати", 12: "двенадцати",
+}
+
+
+def _day_part_gen(h: int) -> str:
+    if 5 <= h <= 11:
+        return "утра"
+    if 12 <= h <= 16:
+        return "дня"
+    if 17 <= h <= 23:
+        return "вечера"
+    return "ночи"
+
+
+def hour_gen_words(hour: int) -> str:
+    """Genitive hour phrase: 12 -> 'полудня', 13 -> 'часа дня', 16 -> 'четырёх часов дня'."""
+    h = hour % 24
+    if h == 0:
+        return "полуночи"
+    if h == 12:
+        return "полудня"
+    part = _day_part_gen(h)
+    h12 = h % 12 or 12
+    if h12 == 1:
+        return f"часа {part}"
+    return f"{_GEN_HOURS[h12]} часов {part}"
+
+
+def hour_range_words(start_hour: int, end_hour: int) -> str:
+    """Natural Russian range: 'около четырёх часов дня' or 'примерно с двух до пяти часов дня'."""
+    h1, h2 = start_hour % 24, end_hour % 24
+    if h1 == h2:
+        return f"около {hour_gen_words(h1)}"
+    p1, p2 = _day_part_gen(h1), _day_part_gen(h2)
+    h1_12 = h1 % 12 or 12
+    if p1 == p2 and h1 != 12 and h2 != 12:
+        start_tok = "часа" if h1_12 == 1 else _GEN_HOURS[h1_12]
+        return f"примерно с {start_tok} до {hour_gen_words(h2)}"
+    return f"примерно с {hour_gen_words(h1)} до {hour_gen_words(h2)}"
+
+
 def time_words(hhmm: str) -> str:
     """Child-friendly time: '16:00' -> 'в четыре часа дня', '16:30' -> 'в четыре тридцать'."""
     h, m = (int(x) for x in hhmm.split(":"))
-    if 5 <= h <= 11:
-        part = "утра"
-    elif 12 <= h <= 16:
-        part = "дня"
-    elif 17 <= h <= 23:
-        part = "вечера"
-    else:
-        part = "ночи"
+    part = _day_part_gen(h)
     h12 = h % 12 or 12
     if m == 0:
         if h == 12:

@@ -353,3 +353,86 @@ def test_movable_holidays_in_schedule_and_countdown():
 
     # After 2026 Catholic Easter passes, it automatically rolls forward to 2027-03-28 (out of 15d window)
     assert countdown(make_ctx(dt.date(2026, 4, 6), cfg), {"max_items": 2})[0].text.startswith("До православной Пасхи")
+
+
+def _fake_hourly_weather(day: dt.date, *, current_temp: float = 8.0, current_code: int = 1,
+                         t_max: float = 10.0, t_min: float = 4.0,
+                         tomorrow_min: float = 2.0, tomorrow_max: float = 7.0,
+                         tomorrow_daily_code: int = 45,
+                         overrides: dict[tuple[dt.date, int], tuple[int, float, float, float]] | None = None):
+    overrides = overrides or {}
+    times, codes, probs, gusts, temps = [], [], [], [], []
+    for d in (day, day + dt.timedelta(days=1)):
+        for h in range(24):
+            times.append(f"{d.isoformat()}T{h:02d}:00")
+            c, p, g, tp = overrides.get((d, h), (1, 0.0, 10.0, current_temp))
+            codes.append(c)
+            probs.append(p)
+            gusts.append(g)
+            temps.append(tp)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "current": {"temperature_2m": current_temp, "weather_code": current_code},
+            "daily": {
+                "temperature_2m_max": [t_max, tomorrow_max],
+                "temperature_2m_min": [t_min, tomorrow_min],
+                "weather_code": [current_code, tomorrow_daily_code],
+                "precipitation_probability_max": [80, 70],
+            },
+            "hourly": {
+                "time": times,
+                "weather_code": codes,
+                "precipitation_probability": probs,
+                "wind_gusts_10m": gusts,
+                "temperature_2m": temps,
+            },
+        })
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+def test_hourly_weather_timing_waking_hours_and_wind():
+    day = dt.date(2026, 12, 15)
+    # Rain ONLY at 02:00..03:00 (night) must be ignored in waking window 07:00..21:00
+    night_only = _fake_hourly_weather(day, overrides={
+        (day, 2): (61, 90.0, 10.0, 6.0),
+        (day, 3): (61, 90.0, 10.0, 6.0),
+    })
+    txt_dry = " ".join(s.text for s in weather(make_ctx(day, {}, night_only, hhmm="07:30"), {}))
+    assert "дожд" not in txt_dry and "резиновые сапоги" not in txt_dry
+
+    # Rain later today from 16:00 to 18:00 -> morning digest gives exact hour range in words (no digits)
+    afternoon_rain = _fake_hourly_weather(day, overrides={
+        (day, 16): (61, 80.0, 15.0, 8.0),
+        (day, 17): (61, 85.0, 15.0, 8.0),
+        (day, 18): (61, 70.0, 15.0, 8.0),
+    })
+    ctx_rain = make_ctx(day, {}, afternoon_rain, hhmm="07:30")
+    txt_rain = " ".join(s.text for s in weather(ctx_rain, {}))
+    assert not any(c.isdigit() for c in txt_rain)
+    assert "четырёх часов дня" in txt_rain and "шести часов вечера" in txt_rain
+    assert "дождик" in txt_rain and "дождевик" in txt_rain
+    assert ctx_rain.extra["weather"]["phenomena"][0]["start"] == 16
+
+    # Night forecast for tomorrow: morning fog at 08:00 + afternoon wind gusts at 14:00..15:00
+    tomorrow = day + dt.timedelta(days=1)
+    tmr_client = _fake_hourly_weather(day, overrides={
+        (tomorrow, 8): (45, 0.0, 10.0, 2.0),
+        (tomorrow, 14): (3, 10.0, 52.0, 5.0),
+        (tomorrow, 15): (3, 10.0, 48.0, 5.0),
+    })
+    txt_tmr = " ".join(s.text for s in weather(make_ctx(day, {}, tmr_client, hhmm="20:30"), {}))
+    assert not any(c.isdigit() for c in txt_tmr)
+    assert "восьми часов утра" in txt_tmr and "туман" in txt_tmr
+    assert "с двух до трёх часов дня" in txt_tmr and "сильный ветер" in txt_tmr and "капюшоном" in txt_tmr
+
+    # Ongoing snow at 07:30..09:00 -> "Сейчас идёт снег, примерно до десяти часов утра"
+    ongoing_snow = _fake_hourly_weather(day, current_temp=-2.0, current_code=71, t_max=-1.0, overrides={
+        (day, 7): (71, 80.0, 10.0, -2.0),
+        (day, 8): (71, 80.0, 10.0, -2.0),
+        (day, 9): (71, 80.0, 10.0, -2.0),
+    })
+    txt_snow = " ".join(s.text for s in weather(make_ctx(day, {}, ongoing_snow, hhmm="07:30"), {}))
+    assert "Сейчас идёт снег" in txt_snow and "десяти часов утра" in txt_snow
+    assert txt_snow.lower().count("снег") >= 1 and "может пойти снег" not in txt_snow

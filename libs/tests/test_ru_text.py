@@ -6,6 +6,8 @@ from yoto_common.ru_text import (
     cardinal,
     count,
     date_words,
+    hour_gen_words,
+    hour_range_words,
     ordinal_neuter,
     plural,
     temperature_words,
@@ -72,3 +74,13 @@ def test_temperature(t, expected):
 ])
 def test_time_words(hhmm, expected):
     assert time_words(hhmm) == expected
+
+
+def test_hour_gen_and_ranges():
+    assert hour_gen_words(12) == "полудня"
+    assert hour_gen_words(13) == "часа дня"
+    assert hour_gen_words(16) == "четырёх часов дня"
+    assert hour_range_words(16, 16) == "около четырёх часов дня"
+    assert hour_range_words(14, 16) == "примерно с двух до четырёх часов дня"
+    assert hour_range_words(11, 14) == "примерно с одиннадцати часов утра до двух часов дня"
+    assert hour_range_words(13, 15) == "примерно с часа до трёх часов дня"
