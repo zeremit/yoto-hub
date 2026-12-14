@@ -1,192 +1,438 @@
-# Polish word of the day: practical words for a 6-year-old in Poland.
+# Polish expressions, 6+ vocabulary, and RU/PL false friends for a bilingual 6-year-old in Poland.
 # Fields:
-#   pl, ru                — word/phrase and translation
+#   pl, ru                — expression/word and Russian meaning
 #   example_pl, example_ru
-#   kindergarten: true    — (optional) OK to suggest "Попробуй сказать в садике:" on school days
-#   prompt: "..."         — (optional) custom lead-in instead of "Например, можно сказать:"
-- pl: przedszkole
-  ru: детский садик
-  example_pl: Idę do przedszkola.
-  example_ru: Я иду в садик.
-- pl: pani
-  ru: воспитательница
-  example_pl: Proszę pani, mam pytanie.
-  example_ru: Извините, у меня вопрос.
-  kindergarten: true
-- pl: kolega
-  ru: друг, приятель
-  example_pl: To jest mój kolega.
-  example_ru: Это мой друг.
-  kindergarten: true
-- pl: koleżanka
-  ru: подружка
-  example_pl: Moja koleżanka ma na imię Zosia.
-  example_ru: Мою подружку зовут Зося.
-- pl: dziękuję
-  ru: спасибо
-  example_pl: Dziękuję bardzo!
-  example_ru: Большое спасибо!
-  kindergarten: true
-- pl: proszę
-  ru: пожалуйста
-  example_pl: Poproszę wodę.
-  example_ru: Дайте, пожалуйста, воды.
-  kindergarten: true
-- pl: przepraszam
-  ru: извини
-  example_pl: Przepraszam, to niechcący.
-  example_ru: Извини, я нечаянно.
-  kindergarten: true
-- pl: zabawa
-  ru: игра
-  example_pl: Chodź do zabawy!
-  example_ru: Иди играть с нами!
-  kindergarten: true
-- pl: razem
-  ru: вместе
-  example_pl: Pobawimy się razem?
-  example_ru: Поиграем вместе?
-  kindergarten: true
-- pl: plac zabaw
-  ru: детская площадка
-  example_pl: Idziemy na plac zabaw.
-  example_ru: Мы идём на детскую площадку.
-- pl: śniadanie
-  ru: завтрак
-  example_pl: Zjadłem śniadanie.
-  example_ru: Я позавтракал.
-- pl: obiad
-  ru: обед
-  example_pl: Na obiad jest zupa.
-  example_ru: На обед суп.
-- pl: kanapka
-  ru: бутерброд
-  example_pl: Mam kanapkę z serem.
-  example_ru: У меня бутерброд с сыром.
-- pl: pyszne
-  ru: вкусно
-  example_pl: To jest pyszne!
-  example_ru: Это очень вкусно!
-  kindergarten: true
-- pl: woda
-  ru: вода
-  example_pl: Czy mogę prosić o wodę?
-  example_ru: Можно мне воды?
-  kindergarten: true
-- pl: toaleta
-  ru: туалет
-  example_pl: Czy mogę iść do toalety?
-  example_ru: Можно мне в туалет?
-  prompt: "Если понадобится, можно спросить:"
-- pl: kredki
-  ru: цветные карандаши
-  example_pl: Narysuję kredkami słońce.
-  example_ru: Я нарисую карандашами солнце.
-  kindergarten: true
-- pl: nożyczki
-  ru: ножницы
-  example_pl: Potrzebuję nożyczek.
-  example_ru: Мне нужны ножницы.
-  kindergarten: true
-- pl: klej
-  ru: клей
-  example_pl: Gdzie jest klej?
-  example_ru: Где клей?
-  kindergarten: true
-- pl: kurtka
-  ru: куртка
-  example_pl: Zakładam kurtkę.
-  example_ru: Я надеваю куртку.
-- pl: czapka
-  ru: шапка
-  example_pl: Zimą noszę czapkę.
-  example_ru: Зимой я ношу шапку.
-- pl: rękawiczki
-  ru: варежки
-  example_pl: Gdzie są moje rękawiczki?
-  example_ru: Где мои варежки?
-- pl: kapcie
-  ru: тапочки
-  example_pl: W przedszkolu noszę kapcie.
-  example_ru: В садике я хожу в тапочках.
-- pl: śnieg
-  ru: снег
-  example_pl: Pada śnieg!
-  example_ru: Идёт снег!
-- pl: deszcz
-  ru: дождь
-  example_pl: Pada deszcz.
-  example_ru: Идёт дождь.
-- pl: zimno
-  ru: холодно
-  example_pl: Jest mi zimno.
-  example_ru: Мне холодно.
-  prompt: "Если замёрзнешь, можно сказать:"
-- pl: ciepło
-  ru: тепло
-  example_pl: Dzisiaj jest ciepło.
-  example_ru: Сегодня тепло.
-- pl: piłka
-  ru: мяч
-  example_pl: Zagrajmy w piłkę!
-  example_ru: Давай играть в мяч!
-  kindergarten: true
-- pl: pomóc
-  ru: помочь
-  example_pl: Czy możesz mi pomóc?
-  example_ru: Можешь мне помочь?
-  prompt: "Если понадобится помощь, можно спросить:"
-- pl: moja kolej
-  ru: моя очередь
-  example_pl: Teraz moja kolej!
-  example_ru: Теперь моя очередь!
-  kindergarten: true
-- pl: wesoły
-  ru: весёлый
-  example_pl: Jestem wesoły.
-  example_ru: Мне весело.
-- pl: lubię
-  ru: я люблю
-  example_pl: Bardzo lubię rysować!
-  example_ru: Я очень люблю рисовать!
-  kindergarten: true
-- pl: świetnie
-  ru: отлично
-  example_pl: To jest świetny pomysł!
-  example_ru: Это отличная идея!
-  kindergarten: true
-- pl: głodny
-  ru: голодный
-  example_pl: Jestem głodny.
-  example_ru: Я голодный.
-  prompt: "Если захочется есть, можно сказать:"
-- pl: uśmiech
-  ru: улыбка
-  example_pl: Dzień zaczyna się od uśmiechu!
-  example_ru: День начинается с улыбки!
-- pl: dzień dobry
-  ru: здравствуйте, добрый день
-  example_pl: Dzień dobry, miło Cię widzieć!
-  example_ru: Добрый день, рад тебя видеть!
-  kindergarten: true
-- pl: do widzenia
-  ru: до свидания
-  example_pl: Do widzenia, do jutra!
-  example_ru: До свидания, до завтра!
-  kindergarten: true
-- pl: choinka
-  ru: ёлка
-  example_pl: Ubieramy choinkę.
-  example_ru: Мы наряжаем ёлку.
-- pl: prezent
-  ru: подарок
-  example_pl: Dostałem prezent!
-  example_ru: Я получил подарок!
-- pl: bałwan
-  ru: снеговик
-  example_pl: Ulepimy bałwana?
-  example_ru: Слепим снеговика?
-- pl: sanki
-  ru: санки
-  example_pl: Jedziemy na sanki!
-  example_ru: Поехали кататься на санках!
+#   kind: false_friend    — (optional) highlights tricky Russian-Polish pairs
+#   prompt: "..."         — (optional) custom lead-in before the example
+
+# --- Idioms & everyday conversational expressions (35) ---
+- pl: bułka z masłem
+  ru: проще простого, раз плюнуть
+  example_pl: Ta układanka to dla mnie bułka z masłem!
+  example_ru: Эта головоломка для меня проще простого!
+- pl: trzymam kciuki
+  ru: держу за тебя кулаки, желаю удачи
+  example_pl: Trzymam kciuki za Twoją partię szachów!
+  example_ru: Держу кулаки за твою шахматную партию!
+- pl: nie ma sprawy
+  ru: без проблем, не за что
+  example_pl: Jasne, mogę Ci pomóc, nie ma sprawy!
+  example_ru: Конечно, могу помочь, без проблем!
+- pl: na wszelki wypadek
+  ru: на всякий случай
+  example_pl: Weźmy parasol na wszelki wypadek.
+  example_ru: Возьмём зонтик на всякий случай.
+- pl: krok po kroku
+  ru: шаг за шагом, постепенно
+  example_pl: Nauczymy się tego krok po kroku.
+  example_ru: Мы научимся этому шаг за шагом.
+- pl: głowa do góry
+  ru: не вешай нос, выше голову
+  example_pl: Głowa do góry, następnym razem na pewno się uda!
+  example_ru: Выше голову, в следующий раз точно получится!
+- pl: mam świetny pomysł
+  ru: у меня отличная идея
+  example_pl: Mam świetny pomysł — zbudujmy wielką wieżę!
+  example_ru: У меня отличная идея — давай построим огромную башню!
+- pl: do zobaczenia wkrótce
+  ru: скоро увидимся
+  example_pl: Do zobaczenia wkrótce na placu zabaw!
+  example_ru: Скоро увидимся на детской площадке!
+- pl: co za zbieg okoliczności
+  ru: какое совпадение
+  example_pl: Spotkaliśmy się tutaj — co za zbieg okoliczności!
+  example_ru: Мы встретились здесь — какое совпадение!
+- pl: bez wątpienia
+  ru: без сомнения, точно
+  example_pl: To była bez wątpienia najlepsza przygoda!
+  example_ru: Это без сомнения было лучшее приключение!
+- pl: z całego serca
+  ru: от всего сердца
+  example_pl: Dziękuję Ci z całego serca!
+  example_ru: Спасибо тебе от всего сердца!
+- pl: nic nie szkodzi
+  ru: ничего страшного
+  example_pl: Rozlała się woda? Nic nie szkodzi, zaraz wytrzemy.
+  example_ru: Вода пролилась? Ничего страшного, сейчас вытрем.
+- pl: w porządku
+  ru: в порядке, договорились
+  example_pl: Wszystko w porządku, możemy zaczynać!
+  example_ru: Всё в порядке, можно начинать!
+- pl: jak najbardziej
+  ru: конечно же, ещё бы
+  example_pl: Chcesz zagrać jeszcze raz? Jak najbardziej!
+  example_ru: Хочешь сыграть ещё раз? Конечно же!
+- pl: od czasu do czasu
+  ru: время от времени
+  example_pl: Od czasu do czasu lubię rysować komiksy.
+  example_ru: Время от времени я люблю рисовать комиксы.
+- pl: z drugiej strony
+  ru: с другой стороны
+  example_pl: Zimno na dworze, ale z drugiej strony można ulepić bałwana.
+  example_ru: На улице холодно, но с другой стороны можно слепить снеговика.
+- pl: po kolei
+  ru: по очереди, по порядку
+  example_pl: Mówmy po kolei, żeby każdy usłyszał.
+  example_ru: Давайте говорить по очереди, чтобы все услышали.
+- pl: na pewno
+  ru: точно, наверняка
+  example_pl: Na pewno dasz sobie radę!
+  example_ru: Ты точно справишься!
+- pl: powoli, ale dokładnie
+  ru: медленно, но аккуратно
+  example_pl: Wycinajmy powoli, ale dokładnie.
+  example_ru: Вырезаем медленно, но аккуратно.
+- pl: czy mogę pożyczyć
+  ru: можно я одолжу, возьму ненадолго
+  example_pl: Czy mogę pożyczyć Twoją zieloną kredkę?
+  example_ru: Можно я одолжу твой зелёный карандаш?
+- pl: umówmy się
+  ru: давай договоримся
+  example_pl: Umówmy się, że najpierw posprzątamy klocki.
+  example_ru: Давай договоримся, что сначала уберём кубики.
+- pl: to świetna okazja
+  ru: это отличная возможность
+  example_pl: Słoneczna sobota to świetna okazja na rower!
+  example_ru: Солнечная суббота — отличная возможность покататься на велосипеде!
+- pl: w samą porę
+  ru: как раз вовремя
+  example_pl: Przyszliśmy na przedstawienie w samą porę.
+  example_ru: Мы пришли на представление как раз вовремя.
+- pl: nie ma za co
+  ru: не за что
+  example_pl: Dziękuję za pomoc! Nie ma za co!
+  example_ru: Спасибо за помощь! Не за что!
+- pl: szczerze mówiąc
+  ru: честно говоря
+  example_pl: Szczerze mówiąc, bardzo lubię zagadki.
+  example_ru: Честно говоря, я очень люблю загадки.
+- pl: między nami
+  ru: между нами
+  example_pl: To nasz sekret, niech zostanie między nami.
+  example_ru: Это наш секрет, пусть останется между нами.
+- pl: strzał w dziesiątkę
+  ru: прямо в десятку, точное попадание
+  example_pl: Ten prezent to był strzał w dziesiątkę!
+  example_ru: Этот подарок — прямо в десятку!
+- pl: na własne oczy
+  ru: собственными глазами
+  example_pl: Chciałbym zobaczyć rakietę kosmiczną na własne oczy.
+  example_ru: Я бы хотел увидеть космическую ракету своими глазами.
+- pl: w oka mgnieniu
+  ru: в мгновение ока, моментально
+  example_pl: Posprzątaliśmy pokój w oka mgnieniu!
+  example_ru: Мы убрали комнату в мгновение ока!
+- pl: mieć nosa
+  ru: иметь чутьё, угадать
+  example_pl: Ale masz nosa do trudnych zagadek!
+  example_ru: Ну и чутьё у тебя на сложные загадки!
+- pl: co dwie głowy, to nie jedna
+  ru: одна голова хорошо, а две лучше
+  example_pl: Pomyślmy razem — co dwie głowy, to nie jedna!
+  example_ru: Подумаем вместе — одна голова хорошо, а две лучше!
+- pl: bez pośpiechu
+  ru: без спешки, не торопясь
+  example_pl: Rysuj bez pośpiechu, mamy dużo czasu.
+  example_ru: Рисуй не торопясь, у нас много времени.
+- pl: trzymać słowo
+  ru: держать слово
+  example_pl: Prawdziwy przyjaciel zawsze trzyma słowo.
+  example_ru: Настоящий друг всегда держит слово.
+- pl: jak ryba w wodzie
+  ru: как рыба в воде
+  example_pl: Na basenie czuję się jak ryba w wodzie!
+  example_ru: В бассейне я чувствую себя как рыба в воде!
+- pl: ruszamy w drogę
+  ru: отправляемся в путь
+  example_pl: Plecaki spakowane — ruszamy w drogę!
+  example_ru: Рюкзаки собраны — отправляемся в путь!
+
+# --- Tricky RU/PL false friends (22) ---
+- pl: owoce
+  ru: фрукты, а не овощи
+  kind: false_friend
+  example_pl: Lubię słodkie owoce, a warzywa jem na obiad.
+  example_ru: Я люблю сладкие фрукты, а овощи ем на обед.
+- pl: dywan
+  ru: ковёр на полу, а не диван
+  kind: false_friend
+  example_pl: Na dywanie bawimy się kolejką, a na kanapie czytamy książki.
+  example_ru: На ковре мы играем в железную дорогу, а на диване читаем книжки.
+- pl: sklep
+  ru: магазин, а вовсе не подвал
+  kind: false_friend
+  example_pl: Idziemy do sklepu po świeże pieczywo.
+  example_ru: Мы идём в магазин за свежим хлебом.
+- pl: zapomnieć
+  ru: забыть, а не запомнить
+  kind: false_friend
+  example_pl: Staram się wszystko dobrze zapamiętać i nie zapomnieć o czapce.
+  example_ru: Я стараюсь всё хорошо запомнить и не забыть про шапку.
+- pl: czas
+  ru: время, а не один час
+  kind: false_friend
+  example_pl: W jednej godzinie jest dużo czasu na wspólną zabawę.
+  example_ru: В одном часе много времени для совместной игры.
+- pl: krzesło
+  ru: стул, а не мягкое кресло
+  kind: false_friend
+  example_pl: Usiądź na krześle przy stole albo w miękkim fotelu.
+  example_ru: Сядь на стул за столом или в мягкое кресло.
+- pl: puszka
+  ru: жестяная баночка или коробочка, а не пушка
+  kind: false_friend
+  example_pl: W metalowej puszce trzymam kredki.
+  example_ru: В металлической коробочке я храню карандаши.
+- pl: jagoda
+  ru: черника, а не любая ягода
+  kind: false_friend
+  example_pl: Babcia upiekła bułeczki z leśnymi jagodami.
+  example_ru: Бабушка испекла булочки с лесной черникой.
+- pl: kawior
+  ru: икра, а не ковёр
+  kind: false_friend
+  example_pl: Kawior to bardzo małe rybne jajeczka.
+  example_ru: Икра — это очень маленькие рыбьи икринки.
+- pl: arbuz
+  ru: арбуз (а вот тыква звучит совсем по-другому!)
+  kind: false_friend
+  example_pl: Latem bardzo smakuje mi arbuz, a jesienią pomarańczowa dynia.
+  example_ru: Летом мне очень нравится арбуз, а осенью — оранжевая тыква.
+- pl: stół
+  ru: стол, а не стул
+  kind: false_friend
+  example_pl: Rozłożyliśmy planszówkę na dużym stole i usiedliśmy na krzesłach.
+  example_ru: Мы разложили настольную игру на большом столе и сели на стулья.
+- pl: rodzina
+  ru: семья, а не родина
+  kind: false_friend
+  example_pl: Cała nasza rodzina lubi wspólne wycieczki.
+  example_ru: Вся наша семья любит совместные поездки.
+- pl: bez
+  ru: сирень!
+  kind: false_friend
+  example_pl: Wiosną przed domem pięknie pachnie fioletowy bez.
+  example_ru: Весной перед домом красиво пахнет фиолетовая сирень.
+- pl: czerstwy
+  ru: чёрствый хлеб — полная противоположность свежему
+  kind: false_friend
+  example_pl: Ze świeżego lub czerstwego chleba można zrobić chrupiące grzanki.
+  example_ru: Из свежего или чёрствого хлеба можно сделать хрустящие гренки.
+- pl: pukać
+  ru: стучать в дверь
+  kind: false_friend
+  example_pl: Zanim wejdziesz do pokoju, warto zapukać.
+  example_ru: Прежде чем войти в комнату, стоит постучать.
+- pl: słuchać
+  ru: слушать, а не нюхать
+  kind: false_friend
+  example_pl: Lubię słuchać ciekawych opowieści i wąchać leśne kwiaty.
+  example_ru: Я люблю слушать интересные истории и нюхать лесные цветы.
+- pl: lustro
+  ru: зеркало, а не люстра
+  kind: false_friend
+  example_pl: W lustrze zobaczyłem swoją wesołą minę, a nad głową świecił żyrandol.
+  example_ru: В зеркале я увидел свою весёлую гримасу, а над головой светила люстра.
+- pl: palec
+  ru: и палец на руке, и палец на ноге
+  kind: false_friend
+  example_pl: Na dłoni mamy pięć palców.
+  example_ru: На ладони у нас пять пальцев.
+- pl: miesiąc
+  ru: месяц в календаре, а не луна на небе
+  kind: false_friend
+  example_pl: Grudzień to dwunasty miesiąc roku, a nocą na niebie świeci księżyc.
+  example_ru: Декабрь — двенадцатый месяц года, а ночью на небе светит луна.
+- pl: zachód
+  ru: запад, а также закат солнца!
+  kind: false_friend
+  example_pl: Wieczorem obserwowaliśmy piękny zachód słońca.
+  example_ru: Вечером мы наблюдали красивый закат солнца.
+- pl: wschód
+  ru: восток и восход солнца
+  kind: false_friend
+  example_pl: Rano na wschodzie nieba pojawia się słońce.
+  example_ru: Утром на востоке неба появляется солнце.
+- pl: uroda
+  ru: красота, привлекательность — совсем не то, что в русском!
+  kind: false_friend
+  example_pl: Zima ma swoją wyjątkową urodę.
+  example_ru: У зимы есть своя особенная красота.
+
+# --- 6+ Science, space, nature, school & character vocabulary (44) ---
+- pl: wszechświat
+  ru: вселенная
+  example_pl: Nasz wszechświat jest ogromny i pełen gwiazd.
+  example_ru: Наша вселенная огромна и полна звёзд.
+- pl: wyobraźnia
+  ru: воображение, фантазия
+  example_pl: Wyobraźnia pomaga wymyślać niezwykłe historie.
+  example_ru: Воображение помогает придумывать необычные истории.
+- pl: odwaga
+  ru: смелость, храбрость
+  example_pl: Odwaga to nie brak strachu, tylko działanie mimo niego.
+  example_ru: Смелость — это не отсутствие страха, а действие вопреки ему.
+- pl: cierpliwość
+  ru: терпение
+  example_pl: Cierpliwość pomaga dobrze ułożyć trudne puzzle.
+  example_ru: Терпение помогает хорошо сложить трудный пазл.
+- pl: współpraca
+  ru: сотрудничество, командная работа
+  example_pl: Dzięki współpracy zbudujemy ten zamek szybciej!
+  example_ru: Благодаря командной работе мы построим этот замок быстрее!
+- pl: wynalazek
+  ru: изобретение
+  example_pl: Koło było jednym z najważniejszych wynalazków ludzi.
+  example_ru: Колесо было одним из самых важных изобретений людей.
+- pl: błyskawica
+  ru: молния
+  example_pl: Podczas burzy na niebie błyska jasna błyskawica.
+  example_ru: Во время грозы на небе сверкает яркая молния.
+- pl: horyzont
+  ru: горизонт
+  example_pl: Daleko na horyzoncie widać było statki.
+  example_ru: Далеко на горизонте виднелись корабли.
+- pl: tajemnica
+  ru: тайна, секрет
+  example_pl: Las skrywa wiele ciekawych tajemnic przyrody.
+  example_ru: Лес скрывает много интересных тайн природы.
+- pl: ciekawość
+  ru: любопытство
+  example_pl: Ciekawość popycha odkrywców do zadawania pytań.
+  example_ru: Любопытство толкает первооткрывателей задавать вопросы.
+- pl: teleskop
+  ru: телескоп
+  example_pl: Przez teleskop można zobaczyć kratery na Księżycu.
+  example_ru: Через телескоп можно увидеть кратеры на Луне.
+- pl: kompas
+  ru: компас
+  example_pl: Igła kompasu zawsze wskazuje północ.
+  example_ru: Стрелка компаса всегда показывает на север.
+- pl: gwiazdozbiór
+  ru: созвездие
+  example_pl: Wielki Wóz to słynny gwiazdozbiór na nocnym niebie.
+  example_ru: Большая Медведица — знаменитое созвездие на ночном небе.
+- pl: wulkan
+  ru: вулкан
+  example_pl: Z głębi wulkanu wydobywa się gorąca lawa.
+  example_ru: Из глубины вулкана выходит горячая лава.
+- pl: wodospad
+  ru: водопад
+  example_pl: Górski wodospad głośno szumi między skałami.
+  example_ru: Горный водопад громко шумит между скалами.
+- pl: tęcza
+  ru: радуга
+  example_pl: Po deszczu i słońcu na niebie pojawia się tęcza.
+  example_ru: После дождя и солнца на небе появляется радуга.
+- pl: przygoda
+  ru: приключение
+  example_pl: Każdy wyjazd do lasu to mała przygoda.
+  example_ru: Каждая поездка в лес — маленькое приключение.
+- pl: doświadczenie
+  ru: опыт или научный эксперимент
+  example_pl: Zrobimy dziś proste doświadczenie z wodą i lodem!
+  example_ru: Сегодня сделаем простой эксперимент с водой и льдом!
+- pl: równowaga
+  ru: равновесие, баланс
+  example_pl: Jazda na rowerze wymaga utrzymania równowagi.
+  example_ru: Езда на велосипеде требует удержания равновесия.
+- pl: kierunek
+  ru: направление
+  example_pl: W którym kierunku leci ten samolot?
+  example_ru: В каком направлении летит этот самолёт?
+- pl: północ
+  ru: север (а ещё полночь!)
+  example_pl: Pingwiny mieszkają na południu, a niedźwiedzie polarne na północy.
+  example_ru: Пингвины живут на юге, а белые медведи на севере.
+- pl: południe
+  ru: юг (а также полдень!)
+  example_pl: Bociany lecą jesienią na ciepłe południe.
+  example_ru: Аисты улетают осенью на тёплый юг.
+- pl: szacunek
+  ru: уважение
+  example_pl: Okazujemy szacunek innym, kiedy ich słuchamy.
+  example_ru: Мы проявляем уважение к другим, когда слушаем их.
+- pl: zaufanie
+  ru: доверие
+  example_pl: Zaufanie buduje się wtedy, gdy mówimy prawdę.
+  example_ru: Доверие строится тогда, когда мы говорим правду.
+- pl: wdzięczność
+  ru: благодарность
+  example_pl: Czuję wdzięczność za miło spędzony czas.
+  example_ru: Я чувствую благодарность за приятно проведённое время.
+- pl: skupienie
+  ru: сосредоточенность, концентрация
+  example_pl: W szachach bardzo ważne jest skupienie przed każdym ruchem.
+  example_ru: В шахматах очень важна сосредоточенность перед каждым ходом.
+- pl: zwycięstwo
+  ru: победа
+  example_pl: Zwycięstwo cieszy, ale dobra zabawa jest ważniejsza.
+  example_ru: Победа радует, но хорошая игра важнее.
+- pl: remis
+  ru: ничья (в игре или спорте)
+  example_pl: Nasz mecz zakończył się sprawiedliwym remisem!
+  example_ru: Наш матч закончился справедливой ничьёй!
+- pl: strategia
+  ru: стратегия, план игры
+  example_pl: W tej grze potrzebna jest mądra strategia.
+  example_ru: В этой игре нужна умная стратегия.
+- pl: kształt
+  ru: форма, очертание
+  example_pl: Ta chmura ma kształt wielkiego smoka!
+  example_ru: У этого облака форма огромного дракона!
+- pl: cień
+  ru: тень
+  example_pl: W słoneczny dzień nasz cień idzie tuż za nami.
+  example_ru: В солнечный день наша тень идёт прямо за нами.
+- pl: echo
+  ru: эхо
+  example_pl: W górach słychać głośne echo naszego głosu.
+  example_ru: В горах слышно громкое эхо нашего голоса.
+- pl: środowisko
+  ru: окружающая среда, природа вокруг
+  example_pl: Dbamy o środowisko, kiedy segregujemy śmieci.
+  example_ru: Мы заботимся об окружающей среде, когда сортируем мусор.
+- pl: recykling
+  ru: переработка мусора во что-то новое
+  example_pl: Dzięki recyklingowi ze starych butelek powstają nowe rzeczy.
+  example_ru: Благодаря переработке из старых бутылок делают новые вещи.
+- pl: grawitacja
+  ru: гравитация, притяжение Земли
+  example_pl: Grawitacja sprawia, że jabłko spada na ziemię, a nie leci w górę.
+  example_ru: Гравитация делает так, что яблоко падает на землю, а не улетает вверх.
+- pl: orbita
+  ru: орбита, путь планеты вокруг звезды
+  example_pl: Ziemia krąży po swojej orbicie wokół Słońca.
+  example_ru: Земля вращается по своей орбите вокруг Солнца.
+- pl: skamieniałość
+  ru: окаменелость (след древней жизни)
+  example_pl: W muzeum oglądaliśmy skamieniałości dinozaurów.
+  example_ru: В музее мы смотрели окаменелости динозавров.
+- pl: latarnia morska
+  ru: маяк
+  example_pl: Latarnia morska świeci statkom w ciemną noc.
+  example_ru: Маяк светит кораблям тёмной ночью.
+- pl: łódź podwodna
+  ru: подводная лодка
+  example_pl: Łódź podwodna potrafi pływać głęboko pod falami.
+  example_ru: Подводная лодка умеет плавать глубоко под волнами.
+- pl: magnes
+  ru: магнит
+  example_pl: Magnes przyciąga żelazne spinacze i śrubki.
+  example_ru: Магнит притягивает железные скрепки и винтики.
+- pl: mikroskop
+  ru: микроскоп
+  example_pl: Pod mikroskopem kropla wody wygląda jak mały świat.
+  example_ru: Под микроскопом капля воды выглядит как целый маленький мир.
+- pl: żaglówka
+  ru: парусная лодка, яхта
+  example_pl: Wiatr popycha białą żaglówkę po jeziorze.
+  example_ru: Ветер толкает белую парусную лодку по озеру.
+- pl: ślad
+  ru: след
+  example_pl: Na świeżym śniegu widać ślady małego zająca.
+  example_ru: На свежем снегу видны следы маленького зайца.
+- pl: marzenie
+  ru: мечта
+  example_pl: Każde wielkie odkrycie zaczyna się od marzenia.
+  example_ru: Каждое великое открытие начинается с мечты.

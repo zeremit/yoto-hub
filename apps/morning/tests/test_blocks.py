@@ -162,15 +162,58 @@ def test_no_kindergarten_on_weekend_or_holiday():
     assert "садик" not in sat_word
 
 
-def test_polish_words_have_appropriate_prompts():
+def test_data_files_are_valid_and_coprime():
+    import math
+    import re
     from pathlib import Path
     import yaml
 
-    words = yaml.safe_load((Path(__file__).resolve().parents[1] / "morning/data/polish_words.yaml").read_text("utf-8"))
+    data_dir = Path(__file__).resolve().parents[1] / "morning/data"
+    words = yaml.safe_load((data_dir / "polish_words.yaml").read_text("utf-8"))
+    assert len(words) >= 100
+    assert len({w["pl"] for w in words}) == len(words)
     for w in words:
+        assert w["pl"] and w["ru"] and w["example_pl"] and w["example_ru"]
         assert "болит" not in w["ru"]
-        if w.get("kindergarten"):
-            assert not w.get("prompt")
+        assert not any(c.isdigit() for c in w["ru"] + w["example_ru"])
+        assert not re.search(r"[A-Za-z]", w["ru"] + w["example_ru"])
+
+    riddles = yaml.safe_load((data_dir / "riddles_ru.yaml").read_text("utf-8"))
+    assert len(riddles) >= 100
+    assert math.gcd(7, len(riddles)) == 1  # stride visits every riddle
+    assert len({r["a"] for r in riddles}) == len(riddles)
+    for r in riddles:
+        assert r["q"] and r["a"]
+        assert not any(c.isdigit() for c in r["a"])
+
+
+def test_polish_word_morning_and_recap():
+    opts = {"recap_in": ["day", "evening"]}
+    morning_segs = polish_word(make_ctx(dt.date(2026, 12, 14), {}, hhmm="07:30"), opts)
+    day_segs = polish_word(make_ctx(dt.date(2026, 12, 14), {}, hhmm="13:00"), opts)
+    assert len(morning_segs) >= 6  # includes example
+    assert len(day_segs) == 3       # short recap
+    assert "Помнишь" in day_segs[0].text or "вспомним" in day_segs[0].text
+    assert day_segs[1].text == morning_segs[1].text and day_segs[1].lang == "pl"
+
+
+def test_block_dayparts_filter_in_episode():
+    cfg = {
+        "child": {"name": "Тима", "name_pl": "Tymek"},
+        "blocks": [
+            "greeting",
+            {"type": "polish_word", "dayparts": ["morning", "day", "evening"], "recap_in": ["day", "evening"]},
+            {"type": "riddle", "dayparts": ["morning"]},
+            "goodbye",
+        ],
+    }
+    d = dt.date(2026, 12, 14)
+    m_blocks = {s.block for s in build_segments(cfg, dt.datetime(2026, 12, 14, 7, 30, tzinfo=TZ))}
+    d_blocks = {s.block for s in build_segments(cfg, dt.datetime(2026, 12, 14, 13, 0, tzinfo=TZ))}
+    n_blocks = {s.block for s in build_segments(cfg, dt.datetime(2026, 12, 14, 21, 0, tzinfo=TZ))}
+    assert {"polish_word", "riddle"} <= m_blocks
+    assert "polish_word" in d_blocks and "riddle" not in d_blocks
+    assert "polish_word" not in n_blocks and "riddle" not in n_blocks
 
 
 # --- episode ----------------------------------------------------------------

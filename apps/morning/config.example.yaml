@@ -81,8 +81,11 @@ blocks:
   - weather
   - schedule
   - countdown
-  - polish_word
+  - type: polish_word
+    dayparts: [morning, day, evening]   # skipped at night; morning teaches, day/evening recap
+    recap_in: [day, evening]
   - type: riddle
+    dayparts: [morning]                 # one riddle in the morning only
     think_seconds: 4
   - type: goodbye
     extra: "Мама и папа тебя очень любят!"

@@ -13,7 +13,7 @@
 - [ ] Replace the example schedule with the real one; fill countdown dates
 - [ ] Add a few kids' songs to the music folder
 - [ ] Pre-generate richer phrase variants and mini-stories for words of the day directly into static YAML/templates (0 runtime tokens).
-- [ ] **Expand word & riddle lists** (`polish_words.yaml`, `riddles_ru.yaml` — larger pool, seasonal/themed sets).
+- [x] Expand `polish_words.yaml` (6+ bilingual idioms, science/school words, false friends) & `riddles_ru.yaml` (100+ riddles)
 
 ## Later
 - [ ] **Additional language support** (e.g. English `en` word of the day / greeting alongside `ru` + `pl`):

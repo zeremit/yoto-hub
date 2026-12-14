@@ -13,8 +13,8 @@ and a song (skipped at bedtime).
 | ID | Scenario | Expected |
 |---|---|---|
 | S1 | Morning (05:00–11:59) | "Доброе утро", today's weather, upcoming events today, Polish word, riddle, `Miłego dnia!`, song |
-| S2 | Afternoon / evening (12:00–19:59) | "Добрый день / вечер", current weather, only events whose `time > now`; if all passed -> "all done for today" |
-| S3 | Bedtime / night (20:00–04:59) | Calm greeting, tomorrow's weather forecast, tomorrow's schedule ("Завтра…"), `Dobranoc!`, no music |
+| S2 | Afternoon / evening (12:00–19:59) | "Добрый день / вечер", current weather, only events whose `time > now`; short recap of today's Polish phrase, no riddle |
+| S3 | Bedtime / night (20:00–04:59) | Calm greeting, tomorrow's weather forecast, tomorrow's schedule ("Завтра…"), `Dobranoc!`; no riddle, no Polish word, no music |
 | S4 | Weekend / holiday | "Ура, выходной!" (morning/day), no kindergarten mentions anywhere |
 | S5 | NAS was off / cold start | Tap plays the short fallback immediately; fresh episode is ready within a minute |
 | S6 | Internet / LLM down | Weather omitted if API fails; LLM writer falls back to templates without breaking playback |
@@ -28,10 +28,10 @@ and a song (skipped at bedtime).
 | FR-3 | `weather` | Open-Meteo `forecast_days: 2`; today's current/max in `morning`/`day`/`evening`, tomorrow's min/max in `night`; clothing & snow/rain tips (`has_kindergarten`) | Temperatures in words; snow tip skips kindergarten on weekends/holidays/day/evening |
 | FR-4 | `schedule` | In `morning`/`day`/`evening`, show only items with `time > now.time()` (plus untimed items); in `night`, show `target_date` (tomorrow) items; handle "no items" vs "all done for today" | At 18:05, 18:00 chess is omitted; at 20:10, tomorrow's plan is read |
 | FR-5 | `countdown` | Yearly (`MM-DD`) or one-off (`YYYY-MM-DD`) events within `window_days`; max 2 | "До Рождества осталось одиннадцать дней." / "Завтра …!" / custom `today_text` |
-| FR-6 | `polish_word` | One practical word per day from `data/polish_words.yaml` with context-appropriate prompt (`kindergarten` / `prompt`) | `lang="pl"` segments; never suggests complaints as kindergarten tasks |
-| FR-7 | `riddle` | One riddle per day from `data/riddles_ru.yaml`, pause to think, answer | Pause = `think_seconds` (default 4) |
+| FR-6 | `polish_word` | 6+ bilingual-level Polish idiom, school/science word, or RU/PL false friend from `data/polish_words.yaml` in the morning, with short recap in `day`/`evening` (`recap_in`), skipped at `night` | `lang="pl"` segments; morning includes example, day/evening recaps without example, night omitted |
+| FR-7 | `riddle` | One riddle per day from `data/riddles_ru.yaml`, pause to think, answer; morning only (`dayparts: [morning]`) | Pause = `think_seconds` (default 4); omitted in `day`, `evening`, `night` |
 | FR-8 | `music` | Random song from mounted folder; **skipped during `night`** unless `play_at_night: true` | Missing folder or `night` -> `[]` |
-| FR-9 | blocks | Configurable order via `blocks:`; failing block skipped and logged | Episode still renders |
+| FR-9 | blocks | Configurable order via `blocks:`; optional `dayparts: [...]` filter per block; failing block skipped and logged | Blocks outside their `dayparts` are skipped cleanly |
 | FR-10 | phrasing | Phrase variants chosen deterministically per `(date, daypart)` | Consistent within the same daypart |
 | FR-11 | `writer` | Pluggable text writer (`local` default, or `llm`). `llm` rewrites `main` and `weather` separately, each cached on disk and falling back to templates on error | Weather change does not re-call LLM for `main` |
 

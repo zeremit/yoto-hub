@@ -51,6 +51,9 @@ def build_episode(config: dict[str, Any], now: Optional[dt.datetime] = None,
                 name = opts.pop("type")
                 if opts.pop("enabled", True) is False:
                     continue
+                allowed_dp = opts.pop("dayparts", None)
+                if allowed_dp and dp not in allowed_dp:
+                    continue
             try:
                 produced = get_block(name)(ctx, opts)
                 for s in produced:
