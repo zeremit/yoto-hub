@@ -75,7 +75,10 @@ def build_episode(config: dict[str, Any], now: Optional[dt.datetime] = None,
             ctx.extra["writer"] = {
                 "provider": (config.get("writer") or {}).get("provider", "local"),
                 "fallback": True,
-                "error": f"{type(e).__name__}: {e}",
+                "error": {
+                    "at": dt.datetime.now(now.tzinfo).isoformat(timespec="seconds"),
+                    "message": f"{type(e).__name__}: {e}",
+                },
             }
         return spoken + audio, ctx.extra
     finally:

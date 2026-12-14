@@ -126,7 +126,8 @@ def test_llm_writer_independent_fallbacks(tmp_path, monkeypatch):
     assert ctx.extra["writer"]["main"] == "llm"
     assert ctx.extra["writer"]["weather"] == "fallback"
     assert ctx.extra["writer"]["fallback"] is True
-    assert "weather" in ctx.extra["writer"]["errors"]
+    w_err = ctx.extra["writer"]["errors"]["weather"]
+    assert w_err["at"] and "500" in w_err["message"]
 
     # Both fail / invalid outputs -> full fallback to SAMPLE_SEGMENTS
     for payload, st in [("not json", 200), ("", 500)]:

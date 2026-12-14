@@ -61,6 +61,7 @@ class Renderer:
         self.wake = threading.Event()
         self.rendering = False
         self.last_error: Optional[str] = None
+        self.last_error_at: Optional[str] = None
         self._tts: Optional[TTSProvider] = None
         self._tts_key: Optional[str] = None
         self._last_pruned_date: Optional[dt.date] = None
@@ -135,11 +136,16 @@ class Renderer:
                     self.prune_cache(config)
                     self._last_pruned_date = now.date()
                 self.last_error = None
+                self.last_error_at = None
                 log.info("Episode rendered (%s/%s) in %.1fs (%.1fs audio)",
                          dp, reason, meta.render_seconds, meta.duration_seconds or 0.0)
                 return meta
             except Exception as e:
                 self.last_error = f"{type(e).__name__}: {e}"
+                try:
+                    self.last_error_at = self.now(self.config()).isoformat(timespec="seconds")
+                except Exception:
+                    self.last_error_at = dt.datetime.now().isoformat(timespec="seconds")
                 raise
             finally:
                 self.rendering = False
@@ -270,6 +276,7 @@ class Renderer:
             "serving": serving,
             "last_render": last_render,
             "last_error": self.last_error,
+            "last_error_at": self.last_error_at,
             "weather": cached_extra.get("weather"),
             "schedule": sched,
         }
@@ -297,4 +304,5 @@ class Renderer:
             "next_render": nxt.isoformat(timespec="minutes"),
             "fallback_ready": self.fallback.exists(),
             "last_error": self.last_error,
+            "last_error_at": self.last_error_at,
         }

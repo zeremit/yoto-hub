@@ -103,6 +103,7 @@ def test_state_endpoint(env):
     assert body["last_render"]["writer"]["fallback"] is False
     assert body["last_render"]["writer"]["model"] == "gemini-3.8-flash"
     assert body["last_render"]["tts"]["provider"] == "google"
+    assert body["last_error"] is None and body["last_error_at"] is None
     assert "schedule" in body and "completed" in body["schedule"] and "remaining" in body["schedule"]
 
 

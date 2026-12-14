@@ -11,6 +11,7 @@ Both parts fall back independently to local template segments on any error.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import logging
@@ -83,6 +84,13 @@ def _format_facts(segments: list[Segment]) -> str:
         pause_note = f" (pause={s.pause}s)" if s.pause >= 2.0 else ""
         lines.append(f"[{s.lang}]{pause_note} {s.text}")
     return "\n".join(lines)
+
+
+def _error_record(err: Exception, tz: Any) -> dict[str, str]:
+    return {
+        "at": dt.datetime.now(tz).isoformat(timespec="seconds"),
+        "message": f"{type(err).__name__}: {err}",
+    }
 
 
 def _parse_segments(raw: str, expect_pl: bool, min_chars: int, max_chars: int,
@@ -257,7 +265,7 @@ class LLMWriter(TextWriter):
                 log.warning("LLM main writer failed (%s), falling back to local templates", e)
                 main_out = main_in
                 main_status = "fallback"
-                main_error = f"{type(e).__name__}: {e}"
+                main_error = _error_record(e, ctx.now.tzinfo)
 
         # 2. Weather (separate short call, cached by target_date + daypart + weather facts)
         weather_out = weather_in
@@ -281,7 +289,7 @@ class LLMWriter(TextWriter):
                 log.warning("LLM weather writer failed (%s), falling back to template weather", e)
                 weather_out = weather_in
                 weather_status = "fallback"
-                weather_error = f"{type(e).__name__}: {e}"
+                weather_error = _error_record(e, ctx.now.tzinfo)
 
         info: dict[str, Any] = {
             "provider": "llm",
