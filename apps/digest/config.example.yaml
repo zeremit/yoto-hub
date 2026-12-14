@@ -97,7 +97,7 @@ blocks:
 # --- Schedule ---------------------------------------------------------------
 # weekly: recurring items per weekday; dates: one-off additions (list) or
 # full replacement ({replace: true, items: [...]}).
-# Fields: time (HH:MM, optional), title, who, bring, note.
+# Fields: time (HH:MM, optional), title, who, bring, note, notify_days (dates: remind N days before, default 0).
 schedule:
   weekly:
     monday:

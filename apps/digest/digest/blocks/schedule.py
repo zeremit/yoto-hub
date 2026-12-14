@@ -9,7 +9,7 @@ from typing import Any, Optional
 from digest.blocks import block
 from digest.core import Context, Segment
 from digest.daypart import DaypartCfg, daypart_of, parse_hhmm, target_date_of
-from yoto_common.ru_text import WEEKDAY_KEYS, WEEKDAYS, date_words, time_words
+from yoto_common.ru_text import WEEKDAY_KEYS, WEEKDAYS, cardinal, date_words, plural, time_words
 
 
 def items_for_date(config: dict[str, Any], date: dt.date) -> list[dict]:
@@ -101,22 +101,70 @@ def _format_item(item: dict, bring_prefix: str = "Не забудь взять")
     return Segment(text, pause=0.5)
 
 
+def upcoming_notices(config: dict[str, Any], today: dt.date,
+                     exclude_date: Optional[dt.date] = None) -> list[tuple[dt.date, dict]]:
+    """Dated events with `notify_days > 0` whose window includes `today` (excluding `exclude_date`)."""
+    dates_cfg = (config.get("schedule") or {}).get("dates") or {}
+    out: list[tuple[dt.date, dict]] = []
+    for raw_date, entry in sorted(dates_cfg.items()):
+        try:
+            ev_date = dt.date.fromisoformat(str(raw_date))
+        except ValueError:
+            continue
+        if ev_date <= today or (exclude_date is not None and ev_date == exclude_date):
+            continue
+        days = (ev_date - today).days
+        raw_items = entry.get("items", []) if isinstance(entry, dict) else (entry if isinstance(entry, list) else [])
+        for item in raw_items or []:
+            if not isinstance(item, dict):
+                continue
+            notify = int(item.get("notify_days") or 0)
+            if notify > 0 and days <= notify:
+                out.append((ev_date, item))
+    return out
+
+
+def _format_notice(today: dt.date, ev_date: dt.date, item: dict) -> Segment:
+    if item.get("notify_text"):
+        return Segment(str(item["notify_text"]), pause=0.6)
+    days = (ev_date - today).days
+    title = str(item.get("title", "")).strip()
+    if days == 1:
+        prefix = "Завтра"
+    elif days == 2:
+        prefix = "Послезавтра"
+    else:
+        prefix = f"Через {cardinal(days)} {plural(days, 'день', 'дня', 'дней')}"
+    return Segment(f"{prefix} — {title}.", pause=0.6)
+
+
 @block("schedule")
 def schedule(ctx: Context, opts: dict) -> list[Segment]:
     dp = ctx.daypart
+    notices = upcoming_notices(ctx.config, ctx.today, exclude_date=ctx.target_date)
+    notice_segs = [_format_notice(ctx.today, d, item) for d, item in notices]
+
     if dp == "night":
         target = ctx.target_date
         items = items_for_date(ctx.config, target)
-        ctx.extra["schedule"] = {"mode": "tomorrow", "target_date": target.isoformat(), "items": items}
+        ctx.extra["schedule"] = {
+            "mode": "tomorrow",
+            "target_date": target.isoformat(),
+            "items": items,
+            "upcoming": [{"date": d.isoformat(), "title": it.get("title")} for d, it in notices],
+        }
         prefix = "Завтра" if target > ctx.today else "Утром"
         if not items:
-            if not opts.get("say_when_empty", True):
+            if not opts.get("say_when_empty", True) and not notice_segs:
                 return []
-            return [Segment(f"{prefix} никаких занятий — выходной, целый день для игр!", pause=0.9)]
-        wd = WEEKDAYS[target.weekday()]
-        segs = [Segment(f"{prefix} {wd}, {date_words(target)}. Вот что по плану.", pause=0.4)]
-        segs += [_format_item(i, bring_prefix="Приготовь с вечера") for i in items]
-        segs[-1].pause = 0.9
+            segs = [Segment(f"{prefix} никаких занятий — выходной, целый день для игр!", pause=0.9)] if opts.get("say_when_empty", True) else []
+        else:
+            wd = WEEKDAYS[target.weekday()]
+            segs = [Segment(f"{prefix} {wd}, {date_words(target)}. Вот что по плану.", pause=0.4)]
+            segs += [_format_item(i, bring_prefix="Приготовь с вечера") for i in items]
+        segs += notice_segs
+        if segs:
+            segs[-1].pause = 0.9
         return segs
 
     all_items = items_for_date(ctx.config, ctx.today)
@@ -126,19 +174,27 @@ def schedule(ctx: Context, opts: dict) -> list[Segment]:
         "target_date": ctx.today.isoformat(),
         "completed": completed,
         "remaining": items,
+        "upcoming": [{"date": d.isoformat(), "title": it.get("title")} for d, it in notices],
     }
     if not items:
-        if not opts.get("say_when_empty", True):
+        if not opts.get("say_when_empty", True) and not notice_segs:
             return []
-        if completed:
-            return [Segment(ctx.pick([
+        if not opts.get("say_when_empty", True):
+            segs = []
+        elif completed:
+            segs = [Segment(ctx.pick([
                 "На сегодня все занятия уже закончились — можно отдыхать и играть!",
                 "Все дела на сегодня уже позади, свободное время!",
             ]), pause=0.9)]
-        return [Segment(ctx.pick([
-            "Сегодня никаких занятий — целый день для игр!",
-            "Сегодня у тебя свободный день!",
-        ]), pause=0.9)]
+        else:
+            segs = [Segment(ctx.pick([
+                "Сегодня никаких занятий — целый день для игр!",
+                "Сегодня у тебя свободный день!",
+            ]), pause=0.9)]
+        segs += notice_segs
+        if segs:
+            segs[-1].pause = 0.9
+        return segs
 
     if completed:
         intro = ctx.pick([
@@ -151,6 +207,6 @@ def schedule(ctx: Context, opts: dict) -> list[Segment]:
             "Давай посмотрим, что у нас сегодня по плану.",
             "Сегодняшний план такой.",
         ])
-    segs = [Segment(intro, pause=0.4)] + [_format_item(i) for i in items]
+    segs = [Segment(intro, pause=0.4)] + [_format_item(i) for i in items] + notice_segs
     segs[-1].pause = 0.9
     return segs

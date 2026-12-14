@@ -82,6 +82,37 @@ def test_schedule_filters_passed_events_and_shows_tomorrow_at_night():
     assert "садик" in night and "Приготовь с вечера тетрадку" in night
 
 
+def test_schedule_notify_days_advance_reminders():
+    cfg = {
+        "schedule": {
+            "weekly": {},
+            "dates": {
+                "2026-12-24": [{"title": "бабушка с дедушкой приезжают в гости", "notify_days": 5}],
+                "2026-12-20": [{"title": "утренник"}],  # default notify_days=0 -> no advance notice
+            },
+        }
+    }
+    # 6 days before Dec 24 -> too early, nothing
+    txt_18 = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 18), cfg, hhmm="10:00"), {}))
+    assert "бабушка" not in txt_18 and "утренник" not in txt_18
+
+    # 5 days before Dec 24 -> reminds
+    txt_19 = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 19), cfg, hhmm="10:00"), {}))
+    assert "Через пять дней — бабушка с дедушкой приезжают в гости." in txt_19
+
+    # 2 days before -> Послезавтра
+    txt_22 = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 22), cfg, hhmm="10:00"), {}))
+    assert "Послезавтра — бабушка с дедушкой приезжают в гости." in txt_22
+
+    # 1 day before daytime -> Завтра
+    txt_23_day = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 23), cfg, hhmm="14:00"), {}))
+    assert "Завтра — бабушка с дедушкой приезжают в гости." in txt_23_day
+
+    # 1 day before at night -> target_date is Dec 24, so spoken in tomorrow's plan once (no duplicate)
+    txt_23_night = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 23), cfg, hhmm="20:30"), {}))
+    assert txt_23_night.lower().count("бабушка с дедушкой") == 1
+
+
 # --- countdown --------------------------------------------------------------
 NY = {"countdown": {"window_days": 30, "events": [
     {"name": "Новый год", "name_gen": "Нового года", "date": "01-01"},
