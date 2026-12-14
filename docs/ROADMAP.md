@@ -9,12 +9,13 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 - [x] First deploy to the DS718+ with `deploy/docker-compose.yml`
 - [x] Nginx Proxy Manager host `yoto.<domain>` -> gateway (ADR 0007)
 - [x] Register app on yoto.dev, create the morning card, verify streaming & MQTT on real player (ADR 0008)
+- [x] **remote** v1 (Go, ADR 0009) — Yoto MQTT telemetry & SQLite playback tracker (`apps/remote`)
 
 ## Next
-- [ ] **remote** — parents' remote control (candidate for Go, see ADR 0000):
-  volume/night-light schedules, "bedtime" rules, listening stats, low-battery alerts,
+- [ ] **remote** v2 — controls & alerts:
+  volume/night-light schedules, "bedtime" rules, low-battery alerts,
   plus current day state view (weather + remaining activities from `digest`).
-  Yoto REST + MQTT.
+  Yoto REST + MQTT commands.
 - [ ] Auto-play the morning episode at a set time without a card (Yoto API / MQTT command).
 
 ## Later

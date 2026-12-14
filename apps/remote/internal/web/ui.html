@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Yoto Remote</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Crect x='14' y='16' width='36' height='32' rx='8' fill='%231e293b' stroke='%2338bdf8' stroke-width='3'/%3E%3Ccircle cx='24' cy='32' r='5' fill='%23f97316'/%3E%3Ccircle cx='40' cy='32' r='5' fill='%23f97316'/%3E%3Cpath d='M25 22h14' stroke='%2338bdf8' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.45;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #2563eb;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+    .btn.secondary:hover { border-color: var(--accent); }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.bad { background: var(--bad); }
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .card-title { font-weight: 600; font-size: 1.05rem; }
+    .meta { color: var(--muted); font-size: 0.8rem; }
+    .kv {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 6px 10px;
+      font-size: 0.88rem;
+    }
+    .kv .k { color: var(--muted); }
+    .kv .v { word-break: break-word; }
+    h2 { font-size: 1.05rem; font-weight: 600; margin: 20px 0 10px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 500; background: #162032; }
+    tr:last-child td { border-bottom: 0; }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      margin-right: 4px;
+    }
+    .tag.digest { border-color: var(--accent); color: var(--accent); }
+    .empty { color: var(--muted); padding: 18px; text-align: center; background: var(--card); border-radius: 12px; border: 1px dashed var(--border); }
+    .error-box {
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.86rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="title">Yoto Remote</h1>
+        <div class="sub" id="subtitle"></div>
+      </div>
+      <div class="controls">
+        <a id="digestLink" class="btn secondary" href="/digest/admin">Digest</a>
+        <a id="oauthBtn" class="btn" href="#">Connect Yoto</a>
+        <button id="langBtn" class="btn secondary" type="button">RU / EN</button>
+      </div>
+    </header>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="status-bar">
+      <span class="pill"><span class="dot" id="oauthDot"></span><span id="oauthLabel">OAuth</span></span>
+      <span class="pill"><span class="dot" id="mqttDot"></span><span id="mqttLabel">MQTT</span></span>
+      <span class="pill" id="userPill" style="display:none;"></span>
+    </div>
+
+    <div id="devicesGrid" class="grid"></div>
+
+    <h2 id="sessionsHeading">Recent Listening Sessions</h2>
+    <div id="sessionsWrap"></div>
+  </div>
+
+  <script>
+    const BASE = window.location.pathname.startsWith('/remote') ? '/remote' : '';
+    document.getElementById('oauthBtn').href = BASE + '/auth/yoto';
+
+    const I18N = {
+      ru: {
+        title: 'Yoto Remote — Телеметрия',
+        subtitle: 'Живой статус плееров и история прослушивания',
+        digest: 'Админка Digest',
+        connect: 'Подключить Yoto',
+        reconnect: 'Переподключить Yoto',
+        oauthOk: 'Yoto OAuth активен',
+        oauthMissing: 'Yoto OAuth не настроен',
+        mqttOk: 'MQTT подключён',
+        mqttOff: 'MQTT отключён',
+        online: 'Онлайн',
+        offline: 'Офлайн',
+        battery: 'Батарея',
+        charging: 'зарядка',
+        volume: 'Громкость',
+        card: 'Карта',
+        status: 'Статус',
+        track: 'Трек',
+        updated: 'Обновлено',
+        noDevices: 'Плееры ещё не обнаружены. Подключите Yoto OAuth или дождитесь подключения MQTT.',
+        sessionsHeading: 'Недавние прослушивания',
+        noSessions: 'Сессий прослушивания пока нет.',
+        colWhen: 'Начало',
+        colDevice: 'Плеер',
+        colSource: 'Источник',
+        colDuration: 'Слушали',
+        colStatus: 'Статус',
+        colBlocks: 'Блоки',
+        digestTag: 'Дайджест',
+      },
+      en: {
+        title: 'Yoto Remote — Telemetry',
+        subtitle: 'Live player status and listening history',
+        digest: 'Digest Admin',
+        connect: 'Connect Yoto',
+        reconnect: 'Reconnect Yoto',
+        oauthOk: 'Yoto OAuth connected',
+        oauthMissing: 'Yoto OAuth not configured',
+        mqttOk: 'MQTT connected',
+        mqttOff: 'MQTT disconnected',
+        online: 'Online',
+        offline: 'Offline',
+        battery: 'Battery',
+        charging: 'charging',
+        volume: 'Volume',
+        card: 'Card',
+        status: 'Status',
+        track: 'Track',
+        updated: 'Updated',
+        noDevices: 'No players discovered yet. Connect Yoto OAuth or wait for MQTT discovery.',
+        sessionsHeading: 'Recent Listening Sessions',
+        noSessions: 'No playback sessions recorded yet.',
+        colWhen: 'Started',
+        colDevice: 'Player',
+        colSource: 'Source',
+        colDuration: 'Listened',
+        colStatus: 'Status',
+        colBlocks: 'Blocks',
+        digestTag: 'Digest',
+      }
+    };
+
+    let lang = localStorage.getItem('remote_lang') || 'ru';
+    let lastState = null;
+
+    function t(key) {
+      return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    }
+
+    function fmtTime(unixSec) {
+      if (!unixSec) return '—';
+      const d = new Date(unixSec * 1000);
+      return d.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function fmtDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      if (m === 0) return s + (lang === 'ru' ? ' с' : 's');
+      return m + (lang === 'ru' ? ' мин ' : 'm ') + s + (lang === 'ru' ? ' с' : 's');
+    }
+
+    function esc(str) {
+      const div = document.createElement('div');
+      div.textContent = str == null ? '' : String(str);
+      return div.innerHTML;
+    }
+
+    function render(data) {
+      lastState = data;
+      document.documentElement.lang = lang;
+      document.getElementById('title').textContent = t('title');
+      document.getElementById('subtitle').textContent = t('subtitle');
+      document.getElementById('digestLink').textContent = t('digest');
+      document.getElementById('sessionsHeading').textContent = t('sessionsHeading');
+
+      const oauthDot = document.getElementById('oauthDot');
+      const oauthLabel = document.getElementById('oauthLabel');
+      const oauthBtn = document.getElementById('oauthBtn');
+      if (data.oauth && data.oauth.configured) {
+        oauthDot.className = 'dot ok';
+        oauthLabel.textContent = t('oauthOk');
+        oauthBtn.textContent = t('reconnect');
+      } else {
+        oauthDot.className = 'dot warn';
+        oauthLabel.textContent = t('oauthMissing');
+        oauthBtn.textContent = t('connect');
+      }
+
+      const mqttDot = document.getElementById('mqttDot');
+      const mqttLabel = document.getElementById('mqttLabel');
+      if (data.oauth && data.oauth.mqtt_connected) {
+        mqttDot.className = 'dot ok';
+        mqttLabel.textContent = t('mqttOk');
+      } else {
+        mqttDot.className = 'dot bad';
+        mqttLabel.textContent = t('mqttOff');
+      }
+
+      const userPill = document.getElementById('userPill');
+      if (data.user && data.user.email) {
+        userPill.style.display = 'inline-flex';
+        userPill.textContent = data.user.email;
+      }
+
+      const errBox = document.getElementById('errorBox');
+      if (data.oauth && data.oauth.last_error) {
+        errBox.style.display = 'block';
+        errBox.textContent = data.oauth.last_error;
+      } else {
+        errBox.style.display = 'none';
+      }
+
+      const grid = document.getElementById('devicesGrid');
+      const devices = data.devices || [];
+      if (devices.length === 0) {
+        grid.innerHTML = `<div class="empty" style="grid-column: 1 / -1;">${esc(t('noDevices'))}</div>`;
+      } else {
+        grid.innerHTML = devices.map(d => {
+          const onlineBadge = d.online
+            ? `<span class="pill"><span class="dot ok"></span>${esc(t('online'))}</span>`
+            : `<span class="pill"><span class="dot bad"></span>${esc(t('offline'))}</span>`;
+          const bat = d.battery_level >= 0
+            ? `${d.battery_level}%${d.charging ? ' (' + esc(t('charging')) + ')' : ''}`
+            : '—';
+          const vol = d.volume_max > 0 ? `${d.volume}/${d.volume_max}` : (d.volume || '—');
+          return `
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">${esc(d.name || d.device_id)}</div>
+                  <div class="meta">${esc(d.product_type || '')} ${esc(d.fw_version || '')}</div>
+                </div>
+                ${onlineBadge}
+              </div>
+              <div class="kv">
+                <div class="k">${esc(t('battery'))}</div><div class="v">${bat}</div>
+                <div class="k">${esc(t('volume'))}</div><div class="v">${esc(vol)}</div>
+                <div class="k">${esc(t('card'))}</div><div class="v">${esc(d.active_card || (d.card_inserted ? 'inserted' : 'none'))}</div>
+                <div class="k">${esc(t('status'))}</div><div class="v">${esc(d.playback_status || '—')}</div>
+                <div class="k">${esc(t('track'))}</div><div class="v">${esc(d.track_title || '—')}</div>
+                <div class="k">${esc(t('updated'))}</div><div class="v">${esc(fmtTime(d.updated_at))}</div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      const devNames = {};
+      devices.forEach(d => { devNames[d.device_id] = d.name || d.device_id; });
+
+      const wrap = document.getElementById('sessionsWrap');
+      const sessions = data.sessions || [];
+      if (sessions.length === 0) {
+        wrap.innerHTML = `<div class="empty">${esc(t('noSessions'))}</div>`;
+      } else {
+        wrap.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>${esc(t('colWhen'))}</th>
+                <th>${esc(t('colDevice'))}</th>
+                <th>${esc(t('colSource'))}</th>
+                <th>${esc(t('colDuration'))}</th>
+                <th>${esc(t('colStatus'))}</th>
+                <th>${esc(t('colBlocks'))}</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sessions.map(s => {
+                const badge = s.is_digest ? `<span class="tag digest">${esc(t('digestTag'))}</span>` : '';
+                const title = s.track_title || s.card_id || '—';
+                const blocks = (s.blocks_heard || []).map(b => `<span class="tag">${esc(b)}</span>`).join('');
+                return `
+                  <tr>
+                    <td>${esc(fmtTime(s.started_at))}</td>
+                    <td>${esc(devNames[s.device_id] || s.device_id)}</td>
+                    <td>${badge}${esc(title)}</td>
+                    <td>${esc(fmtDuration(s.active_seconds || 0))}</td>
+                    <td>${esc(s.status || '')}</td>
+                    <td>${blocks || '—'}</td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    document.getElementById('langBtn').addEventListener('click', () => {
+      lang = lang === 'ru' ? 'en' : 'ru';
+      localStorage.setItem('remote_lang', lang);
+      if (lastState) render(lastState);
+    });
+
+    async function loadState() {
+      try {
+        const res = await fetch(BASE + '/api/state', { credentials: 'same-origin' });
+        if (res.status === 401) {
+          window.location.href = '/digest/admin/login';
+          return;
+        }
+        if (!res.ok) {
+          throw new Error('HTTP ' + res.status);
+        }
+        const data = await res.json();
+        render(data);
+      } catch (err) {
+        const errBox = document.getElementById('errorBox');
+        errBox.style.display = 'block';
+        errBox.textContent = String(err);
+      }
+    }
+
+    loadState();
+    setInterval(loadState, 10000);
+  </script>
+</body>
+</html>

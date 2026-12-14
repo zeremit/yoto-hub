@@ -28,7 +28,8 @@ def write_episode(r, day_offset=0, payload=b"EPISODE" * 100):
     r.episode.write_bytes(payload)
     when = dt.datetime.now(TZ) + dt.timedelta(days=day_offset)
     RenderMeta(rendered_at=when.isoformat(), render_seconds=1.0,
-               config_mtime=r.config_mtime()).save(r.meta_path)
+               config_mtime=r.config_mtime(),
+               block_offsets=[{"block": "weather", "start": 0.5, "end": 15.0}]).save(r.meta_path)
 
 
 def test_wrong_token_is_404(env):
@@ -100,6 +101,7 @@ def test_state_endpoint(env):
     assert body["serving"] == "episode"
     assert body["daypart"] in {"morning", "day", "evening", "night"}
     assert body["last_render"]["fresh"] is True
+    assert body["last_render"]["block_offsets"] == [{"block": "weather", "start": 0.5, "end": 15.0}]
     assert body["last_render"]["writer"]["fallback"] is False
     assert body["last_render"]["writer"]["model"] == "gemini-3.8-flash"
     assert body["last_render"]["tts"]["provider"] == "google"

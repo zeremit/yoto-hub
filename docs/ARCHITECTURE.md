@@ -7,7 +7,7 @@ flowchart LR
     Y["Yoto Player"] -->|"HTTPS GET at play time"| SP["Nginx Proxy Manager<br/>yoto.DOMAIN · Let's Encrypt"]
     SP -->|"http://NAS:8085"| GW["gateway (Caddy)"]
     GW -->|"/digest/*"| M["digest :8080"]
-    GW -.->|"/remote/* (future)"| R["remote"]
+    GW -->|"/remote/*"| R["remote :8080 (Go)"]
     M --- L["libs/yoto_common"]
     T["tools/yoto_card.py (laptop)"] -->|"REST /content"| YC["Yoto cloud"]
     YC -->|"card -> stream URL"| Y

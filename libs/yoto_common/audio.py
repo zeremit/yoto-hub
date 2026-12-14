@@ -55,8 +55,27 @@ def silence(work_dir: Path, seconds: float) -> Path:
     return path
 
 
+def _media_duration(path: Path, max_seconds: Optional[float] = None) -> float:
+    """Measure WAV (stdlib) or MP3/audio (ffmpeg) duration in seconds."""
+    dur: Optional[float] = None
+    if path.suffix.lower() == ".wav":
+        try:
+            with wave.open(str(path), "rb") as wf:
+                rate = wf.getframerate()
+                if rate > 0:
+                    dur = wf.getnframes() / float(rate)
+        except (wave.Error, OSError):
+            dur = None
+    if dur is None:
+        dur = duration_seconds(path) or 0.0
+    if max_seconds is not None and dur > max_seconds:
+        dur = float(max_seconds)
+    return dur
+
+
 def render_mp3(segments: list[Segment], tts: TTSProvider, out_path: Path, work_dir: Path,
-               bitrate: str = "128k", lead_in: float = 0.5) -> None:
+               bitrate: str = "128k", lead_in: float = 0.5,
+               timings_out: Optional[list[dict]] = None) -> None:
     """Synthesize and concatenate segments into out_path (written atomically)."""
     inputs: list[Path] = []
     filters: list[str] = []
@@ -74,8 +93,10 @@ def render_mp3(segments: list[Segment], tts: TTSProvider, out_path: Path, work_d
     spoken = [(seg.text, seg.lang) for seg in segments if not seg.audio_file and seg.text.strip()]
     wavs = tts.synthesize_many(spoken)
 
+    cursor = 0.0
     if lead_in > 0:
         add(silence(work_dir, lead_in))
+        cursor += lead_in
     for seg in segments:
         if seg.audio_file:
             extra = []
@@ -85,12 +106,23 @@ def render_mp3(segments: list[Segment], tts: TTSProvider, out_path: Path, work_d
             if seg.volume != 1.0:
                 extra.append(f"volume={seg.volume}")
             add(seg.audio_file, ",".join(extra))
+            seg_dur = _media_duration(seg.audio_file, seg.max_seconds) if timings_out is not None else 0.0
         elif seg.text.strip():
-            add(wavs[(seg.text, seg.lang)])
+            wav_path = wavs[(seg.text, seg.lang)]
+            add(wav_path)
+            seg_dur = _media_duration(wav_path) if timings_out is not None else 0.0
         else:
             continue
+        start_t = cursor
+        cursor += seg_dur
         if seg.pause > 0:
             add(silence(work_dir, seg.pause))
+            cursor += seg.pause
+        if timings_out is not None and seg.block:
+            if timings_out and timings_out[-1]["block"] == seg.block:
+                timings_out[-1]["end"] = round(cursor, 2)
+            else:
+                timings_out.append({"block": seg.block, "start": round(start_t, 2), "end": round(cursor, 2)})
     if not inputs:
         raise ValueError("Nothing to render")
 

@@ -24,7 +24,7 @@ our own personalised, bilingual content and host it on our Synology NAS under ou
 | App | Status | Description |
 |---|---|---|
 | [digest](../apps/digest/docs/SPEC.md) | Active | All-day digest card: daypart greeting, weather, remaining plan, countdowns, Polish word, riddle, song + `/digest/admin` |
-| remote | idea | Parents' remote: volume/night-light schedules, rules, stats (Yoto API + MQTT) |
+| [remote](../apps/remote/docs/SPEC.md) | Active | Go Yoto telemetry daemon: persistent MQTT status & listening sessions, Prometheus player metrics, `/remote` web status & Yoto OAuth |
 | evening | idea | Evening card: "tomorrow you have…" |
 | voices | idea | Telegram bot: voice messages from grandparents land on a card |
 

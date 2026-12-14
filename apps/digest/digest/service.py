@@ -129,7 +129,9 @@ class Renderer:
                 segments, extra = build_episode(config, now, work_dir=self.settings.data_dir, no_cache=no_cache)
                 tts_provider = self.tts(config)
                 bitrate = (config.get("audio") or {}).get("bitrate", "128k")
-                render_mp3(segments, tts_provider, self.episode, self.settings.data_dir, bitrate)
+                timings: list[dict[str, Any]] = []
+                render_mp3(segments, tts_provider, self.episode, self.settings.data_dir, bitrate,
+                           timings_out=timings)
                 self.transcript.write_text(segments_to_text(segments), encoding="utf-8")
                 extra["tts"] = {
                     "provider": tts_provider.name,
@@ -146,6 +148,7 @@ class Renderer:
                     duration_seconds=duration_seconds(self.episode),
                     daypart=dp,
                     schedule_key=skey,
+                    block_offsets=timings,
                 )
                 meta.save(self.meta_path)
                 if self._last_pruned_date != now.date():
@@ -304,6 +307,7 @@ class Renderer:
                 "daypart": meta.daypart or None,
                 "duration_seconds": meta.duration_seconds,
                 "fresh": self._is_fresh(meta, now, dp, skey),
+                "block_offsets": meta.block_offsets,
                 "writer": cached_extra.get("writer"),
                 "tts": cached_extra.get("tts"),
             }

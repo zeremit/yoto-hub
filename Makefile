@@ -13,6 +13,7 @@ venv:  ## create .venv with all dev dependencies
 
 test:  ## run all tests (libs + apps)
 	.venv/bin/pytest
+	cd apps/remote && CGO_ENABLED=0 go test ./...
 
 text:  ## print today's digest transcript (DATE=YYYY-MM-DD optional)
 	cd apps/digest && ../../$(PY) -m digest.cli --config $(DIGEST_CFG) --text $(if $(DATE),--date $(DATE),)

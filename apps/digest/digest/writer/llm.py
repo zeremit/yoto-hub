@@ -159,15 +159,45 @@ def _merge_weather(main: list[Segment], weather: list[Segment]) -> list[Segment]
         if before.strip(" ,.!?:;-"):
             out.append(Segment(before.strip(), lang=s.lang, pause=0.4))
         if not placed:
+            for ws in weather:
+                ws.block = "weather"
             out.extend(weather)
             placed = True
         if after.strip(" ,.!?:;-"):
-            out.append(Segment(after.strip(), lang=s.lang, pause=s.pause))
+            out.append(Segment(after.strip(), lang=s.lang, pause=s.pause, block=s.block))
     if not placed:
         # Insert after greeting (first Polish segment, or after first segment)
+        for ws in weather:
+            ws.block = "weather"
         idx = next((i + 1 for i, s in enumerate(out) if s.lang == "pl"), min(1, len(out)))
         out = out[:idx] + weather + out[idx:]
     return out
+
+
+def _tag_main_blocks(segs: list[Segment], expect_riddle: bool) -> list[Segment]:
+    """Ensure rewritten main segments retain semantic block tags for telemetry offsets."""
+    pl_indices = [i for i, s in enumerate(segs) if s.lang == "pl"]
+    middle_pl = set(pl_indices[1:-1]) if len(pl_indices) >= 3 else set()
+    skip_next = False
+    for i, s in enumerate(segs):
+        if skip_next:
+            skip_next = False
+            continue
+        if s.block == "weather_slot":
+            continue
+        if expect_riddle and s.pause >= 2.0:
+            s.block = "riddle"
+            if i + 1 < len(segs) and segs[i + 1].block != "weather_slot":
+                segs[i + 1].block = "riddle"
+                skip_next = True
+        elif i in middle_pl:
+            s.block = "polish_word"
+            if i + 1 < len(segs) and segs[i + 1].lang == "ru":
+                segs[i + 1].block = "polish_word"
+                skip_next = True
+        elif not s.block:
+            s.block = "main"
+    return segs
 
 
 class LLMWriter(TextWriter):
@@ -314,6 +344,9 @@ class LLMWriter(TextWriter):
         if main_error or weather_error:
             info["errors"] = {k: v for k, v in (("main", main_error), ("weather", weather_error)) if v}
         ctx.extra["writer"] = info
+        if main_in and main_status != "fallback":
+            _tag_main_blocks(main_out, expect_riddle=any(s.block == "riddle" for s in main_in))
+
         merged = _merge_weather(main_out, weather_out)
         log.info("Script merged: %d segments (main=%s, weather=%s)", len(merged), main_status, weather_status)
         return merged

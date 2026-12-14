@@ -11,6 +11,7 @@ services:
       - "8085:80"
     depends_on:
       - digest
+      - remote
 
   digest:
     build:
@@ -38,3 +39,24 @@ services:
       - ./apps/digest/config.yaml:/config/config.yaml:ro
       - ./data/digest:/data
       - ${DIGEST_MUSIC_DIR:-./data/music}:/music:ro
+
+  remote:
+    build:
+      context: .
+      dockerfile: apps/remote/Dockerfile
+    container_name: yoto-remote
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Warsaw
+      - DATA_DIR=/data
+      - METRICS_PORT=${REMOTE_METRICS_PORT:-9109}
+      - YOTO_CLIENT_ID=${YOTO_CLIENT_ID:-}
+      - YOTO_REFRESH_TOKEN=${YOTO_REFRESH_TOKEN:-}
+      - REMOTE_PUBLIC_URL=${REMOTE_PUBLIC_URL:-}
+      - ADMIN_ALLOWED_EMAILS=${ADMIN_ALLOWED_EMAILS:-}
+      - ADMIN_SESSION_SECRET=${ADMIN_SESSION_SECRET:-}
+      - ADMIN_LOGIN_URL=/digest/admin/login
+      - DIGEST_URL=http://digest:8080
+      - DIGEST_SECRET_TOKEN=${DIGEST_SECRET_TOKEN:-}
+    volumes:
+      - ./data/remote:/data

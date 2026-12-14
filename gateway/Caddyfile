@@ -19,9 +19,17 @@
 		reverse_proxy digest:8080
 	}
 
-	# handle_path /remote/* {
-	# 	reverse_proxy remote:8080
-	# }
+	@remote_root path /remote
+	redir @remote_root /remote/ 308
+
+	handle_path /remote/* {
+		handle /internal/* {
+			respond 404
+		}
+		handle {
+			reverse_proxy remote:8080
+		}
+	}
 
 	handle {
 		respond 404

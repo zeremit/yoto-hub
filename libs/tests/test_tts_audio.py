@@ -161,3 +161,25 @@ def test_synthesize_many_queues_fixed_pool_and_deduplicates(tmp_path):
     assert p.calls == 10
     assert 1 <= p.peak <= 4
     assert CountingTTS({}, tmp_path).concurrency() == 1
+
+
+def test_render_mp3_computes_block_offsets(tmp_path, monkeypatch):
+    from yoto_common import audio as A
+
+    monkeypatch.setattr(A.subprocess, "run", lambda cmd, **kw: Path(cmd[-1]).write_bytes(b"MP3"))
+    tts = CountingTTS({}, tmp_path)  # each segment = 0.1s
+    segs = [
+        Segment("Раз", pause=0.4, block="greeting"),
+        Segment("Два", pause=0.4, block="weather"),
+        Segment("Три", pause=0.5, block="weather"),
+        Segment("Четыре", pause=0.9, block="riddle"),
+    ]
+    timings = []
+    out = tmp_path / "ep.mp3"
+    A.render_mp3(segs, tts, out, tmp_path, lead_in=0.5, timings_out=timings)
+    assert out.read_bytes() == b"MP3"
+    assert timings == [
+        {"block": "greeting", "start": 0.5, "end": 1.0},
+        {"block": "weather", "start": 1.0, "end": 2.1},
+        {"block": "riddle", "start": 2.1, "end": 3.1},
+    ]

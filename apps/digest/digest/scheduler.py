@@ -15,7 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
@@ -65,6 +65,7 @@ class RenderMeta:
     duration_seconds: Optional[float] = None
     daypart: str = ""
     schedule_key: str = ""
+    block_offsets: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def rendered_dt(self) -> dt.datetime:

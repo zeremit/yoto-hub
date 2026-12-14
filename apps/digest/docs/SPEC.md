@@ -40,6 +40,7 @@ and a song (skipped at bedtime).
 | FR-15 | `admin` i18n | `RU \| EN` UI-only switcher persisted in `localStorage` (browser language fallback on first visit) across both `/admin/login` and `/admin`, preserving digest content, loaded transcript/DB tables, and unsaved form edits on toggle | Switching `RU ↔ EN` translates labels, weekdays, placeholders, and toasts without reloading the page or overwriting loaded transcript/DB content |
 | FR-16 | `holidays` catalog | Pluggable `yoto_common.holidays` registry exporting structured holiday definitions (`HolidayDef`: `id`, `tradition`, RU/EN tradition labels, `name`, `name_gen`, `default_day_off`, `rule`, pure `resolver(year)`). Built-in traditions: `catholic` (`tlusty_czwartek`, `easter`, `lany_poniedzialek`, `boze_cialo`, `wigilia`, `boze_narodzenie`), `orthodox` (`easter`, `christmas`), and `polish` (`nowy_rok`, `trzech_kroli`, `swieto_pracy`, `konstytucja_3_maja`, `wniebowziecie`, `wszystkich_swietych`, `niepodleglosci`, `sylwester`). Additional religions/traditions can be registered via `holidays.providers` (`module:Class`) | Every built-in holiday resolves purely in Python with zero network calls; `/admin/api/state` exposes the live exported catalog with each holiday's next date |
 | FR-17 | Prometheus metrics | Expose shared hub & digest metrics via `yoto_common.metrics` on a separate internal HTTP port (`METRICS_PORT`, `9108` in Docker, `0` = disabled) never routed through `gateway`; covers Yoto playback requests (`episode`/`fallback`/`503`), render counts/duration/errors, live episode freshness & cache disk usage (`StateCollector`), LLM calls/cache/fallbacks, uncached TTS segment syntheses & character counts, Open-Meteo status, and normalized HTTP status counts (never leaking `SECRET_TOKEN` in labels) | Scraping `:{METRICS_PORT}/metrics` returns Prometheus text `0.0.4` with live `yoto_episode_fresh`, `yoto_playback_requests_total`, `yoto_tts_chars_total`, etc.; public gateway returns `404` on `/digest/metrics`; `SECRET_TOKEN` never appears in metric output |
+| FR-18 | `block_offsets` | Record cumulative `[start, end]` timestamps per content block during `render_mp3` (`yoto_common.audio`) and persist them in `meta.json` / `last_render.block_offsets` in `/{token}/state` (supporting both `local` and `llm` writers) | After rendering an episode, `/{token}/state` includes ordered `block_offsets` covering `weather`, `polish_word`, `riddle`, `music`, etc. |
 
 ## Rendering & serving (see ADR 0003 & 0005)
 | ID | Requirement |
@@ -47,7 +48,7 @@ and a song (skipped at bedtime).
 | R-1 | Re-render on: missing file, new day, change in active `config_digest(config, now)` (covers only inputs affecting the current episode: active `daypart`/`target_date` schedule & holidays matching `target_date` or within their `countdown_days`/`notify_days` window, in-window `countdown`, active `blocks`, `child`/`location`/`fallback`, active `writer`/`llm`/`tts`/`audio`/`music`), daypart change, remaining-schedule change (an event just passed), or weather check interval. Edits to future days/future `dates`, out-of-window holidays, inactive providers, `admin.models`, or `render.*` timing do **not** trigger an immediate re-render |
 | R-2 | Weather check interval: configurable inside morning window (default 20 min, 06:00–10:00) and daytime interval (default 60 min, 10:00–22:00) |
 | R-3 | Serving (`episode.mp3`) never renders; stale/missing -> `fallback.mp3` + background kick |
-| R-4 | Render state persisted in `data/out/meta.json` (includes `daypart`, `schedule_key`, `config_version`, and `config_digest`) |
+| R-4 | Render state persisted in `data/out/meta.json` (includes `daypart`, `schedule_key`, `config_version`, `config_digest`, and `block_offsets`) |
 | R-5 | `ConfigStore` overlays SQLite overrides (`data/digest.db`) onto read-only YAML without storing `.env` secrets |
 
 ## Non-functional requirements
@@ -65,7 +66,7 @@ and a song (skipped at bedtime).
 |---|---|---|
 | GET/HEAD | `/{token}/episode.mp3` | Stream for the Yoto card |
 | GET | `/{token}/episode.txt` | Transcript of the current episode |
-| GET | `/{token}/state` | Current JSON state: `serving`, `daypart`, `target_date`, `last_render` (`rendered_at`, `writer` incl. `fallback`, `tts`), `weather`, `schedule` |
+| GET | `/{token}/state` | Current JSON state: `serving`, `daypart`, `target_date`, `last_render` (`rendered_at`, `block_offsets`, `writer` incl. `fallback`, `tts`), `weather`, `schedule` |
 | GET | `/{token}/refresh` | Re-render now (waits; `?no-cache=true` bypasses `text-cache`), returns transcript |
 | GET | `/health` | Render status: `fresh`, `daypart`, `rendered_at`, `render_seconds`, `next_render`, … |
 | GET | `/admin`, `/admin/login`, `/admin/auth/*` | Parent admin UI & Google OAuth login (fail-closed if auth env vars are unset) |
