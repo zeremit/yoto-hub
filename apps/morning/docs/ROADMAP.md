@@ -16,6 +16,11 @@
 - [x] Expand `polish_words.yaml` (6+ bilingual idioms, science/school words, false friends) & `riddles_ru.yaml` (100+ riddles)
 
 ## Later
+- [ ] **New digest content blocks** (kept short & varied by daypart/weekday so runtime stays 1.5–3 min):
+  - **Fact of the day / "True or false"** (`day`/`evening`, when there is no riddle);
+  - **Secret mission (`morning`) & Bedtime gratitude (`night`)** ("remember the best thing that happened today");
+  - **Parent note / audio snippet** for a specific date (text in config/UI or audio file in folder);
+  - optional weekday specials: **RU/PL tongue twister** (speech-therapist days), **chess minute** (Mondays), **full-moon / sky watch** (`night`).
 - [ ] **Additional language support** (e.g. English `en` word of the day / greeting alongside `ru` + `pl`):
   - generalise `polish_word` into a configurable `word_of_the_day` block per language;
   - derive `tts.warm_up(langs)` from config instead of hardcoded `["ru", "pl"]`;
