@@ -48,11 +48,14 @@
   audio{width:100%;margin-top:10px}
   .toast{position:fixed;bottom:16px;right:16px;padding:10px 16px;border-radius:10px;background:#0f172a;border:1px solid var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;z-index:50}
   .sched-day{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--in)}
-  .sched-item{display:grid;grid-template-columns:84px 1fr 1fr 34px;gap:6px;margin-top:6px}
-  .date-item{display:grid;grid-template-columns:84px 1fr 1fr 90px 34px;gap:6px;margin-top:6px}
+  .sched-item{display:grid;grid-template-columns:minmax(200px,auto) 1fr 1fr 34px;gap:6px;margin-top:6px}
+  .date-item{display:grid;grid-template-columns:minmax(200px,auto) 1fr 1fr 90px 34px;gap:6px;margin-top:6px}
+  .timecell{display:flex;gap:6px;align-items:center}
+  .timecell select{width:110px}
+  .timecell input[type=time]{width:92px}
   .date-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .date-head .chk{margin-top:0;font-size:12px;color:var(--muted)}
-  @media(max-width:650px){.sched-item,.date-item{grid-template-columns:1fr 1fr;}}
+  @media(max-width:650px){.sched-item,.date-item{grid-template-columns:1fr 1fr;}.timecell{grid-column:span 2}}
   .chk{display:flex;align-items:center;gap:8px;margin-top:22px;cursor:pointer}
   .chk input{width:auto}
   .tblwrap{overflow-x:auto}
@@ -294,6 +297,8 @@ const I18N = {
     replace_day: "Заменить весь день (без садика/обычных дел)",
     ph_notify: "За N дн.",
     del_date: "Удалить дату",
+    kind_all_day: "Весь день",
+    kind_at_time: "В час",
     countdown_card: "Обратный отсчёт (countdown)",
     render_card: "Периоды дня и расписание рендера",
     btn_save_sched: "Сохранить расписание и время",
@@ -365,6 +370,8 @@ const I18N = {
     replace_day: "Replace regular weekday schedule",
     ph_notify: "Days ahead",
     del_date: "Delete date",
+    kind_all_day: "All day",
+    kind_at_time: "At time",
     countdown_card: "Countdowns (countdown)",
     render_card: "Dayparts & render schedule",
     btn_save_sched: "Save schedule & timing",
@@ -425,6 +432,10 @@ function applyLang(lang) {
   document.querySelectorAll(".date-add").forEach(b => { b.textContent = t("add_event"); });
   document.querySelectorAll(".date-rep-lbl").forEach(s => { s.textContent = t("replace_day"); });
   document.querySelectorAll(".date-del").forEach(b => { b.title = t("del_date"); });
+  document.querySelectorAll(".si-kind").forEach(sel => {
+    sel.options[0].textContent = t("kind_all_day");
+    sel.options[1].textContent = t("kind_at_time");
+  });
   if (DATA) {
     renderStatus(DATA);
     renderModelChips();
@@ -638,13 +649,37 @@ function renderWeekly(sched) {
   }
 }
 
+function timeCellHtml(it) {
+  const timed = Boolean(it.time && !it.all_day);
+  return `<div class="timecell">
+    <select class="si-kind">
+      <option value="all_day"${timed ? "" : " selected"}>${t("kind_all_day")}</option>
+      <option value="time"${timed ? " selected" : ""}>${t("kind_at_time")}</option>
+    </select>
+    <input class="si-time" type="time" value="${timed ? it.time : "09:00"}" style="${timed ? "" : "display:none"}">
+  </div>`;
+}
+
+function wireTimeCell(row) {
+  const sel = row.querySelector(".si-kind");
+  const inp = row.querySelector(".si-time");
+  const sync = () => { inp.style.display = sel.value === "time" ? "" : "none"; };
+  sel.onchange = sync;
+  sync();
+}
+
+function rowTimeValue(row) {
+  return row.querySelector(".si-kind").value === "time" ? row.querySelector(".si-time").value.trim() : "";
+}
+
 function appendSchedRow(list, it = {}) {
   const row = document.createElement("div");
   row.className = "sched-item";
-  row.innerHTML = `<input class="si-time" placeholder="08:30" value="${it.time || ""}">
+  row.innerHTML = `${timeCellHtml(it)}
     <input class="si-title" placeholder="${t("ph_title")}" value="${(it.title || "").replace(/"/g,'&quot;')}">
     <input class="si-note" placeholder="${t("ph_note")}" value="${(it.note || "").replace(/"/g,'&quot;')}">
     <button type="button" class="btn ghost" style="padding:6px">×</button>`;
+  wireTimeCell(row);
   row.querySelector("button").onclick = () => row.remove();
   list.appendChild(row);
 }
@@ -658,15 +693,16 @@ function appendDateRow(list, it = {}) {
   row.className = "date-item";
   const extra = {};
   for (const [k, v] of Object.entries(it)) {
-    if (!["time","title","note","notify_days"].includes(k)) extra[k] = v;
+    if (!["time","all_day","title","note","notify_days"].includes(k)) extra[k] = v;
   }
   row.dataset.extra = JSON.stringify(extra);
   const nd = it.notify_days ? Number(it.notify_days) : "";
-  row.innerHTML = `<input class="si-time" placeholder="08:30" value="${it.time || ""}">
+  row.innerHTML = `${timeCellHtml(it)}
     <input class="si-title" placeholder="${t("ph_title")}" value="${(it.title || "").replace(/"/g,'&quot;')}">
     <input class="si-note" placeholder="${t("ph_note")}" value="${(it.note || "").replace(/"/g,'&quot;')}">
     <input class="di-notify" type="number" min="0" max="90" title="${t("ph_notify")}" placeholder="${t("ph_notify")}" value="${nd}">
     <button type="button" class="btn ghost" style="padding:6px">×</button>`;
+  wireTimeCell(row);
   row.querySelector("button").onclick = () => row.remove();
   list.appendChild(row);
 }
@@ -745,14 +781,14 @@ function collectAiSections() {
 
 function collectSchedSections() {
   const weekly = {};
-  document.querySelectorAll(".sched-day").forEach(wrap => {
+  document.querySelectorAll("#weeklyEditor .sched-day").forEach(wrap => {
     const code = wrap.dataset.day;
     const rows = [];
     wrap.querySelectorAll(".sched-item").forEach(r => {
       const title = r.querySelector(".si-title").value.trim();
       if (!title) return;
       const obj = {title};
-      const time = r.querySelector(".si-time").value.trim();
+      const time = rowTimeValue(r);
       const note = r.querySelector(".si-note").value.trim();
       if (time) obj.time = time;
       if (note) obj.note = note;
@@ -771,10 +807,11 @@ function collectSchedSections() {
       let obj = {};
       try { obj = JSON.parse(r.dataset.extra || "{}"); } catch (_) {}
       obj.title = title;
-      const time = r.querySelector(".si-time").value.trim();
+      const time = rowTimeValue(r);
       const note = r.querySelector(".si-note").value.trim();
       const notify = Number(r.querySelector(".di-notify").value);
       if (time) obj.time = time;
+      else delete obj.time;
       if (note) obj.note = note;
       if (notify > 0) obj.notify_days = notify;
       rows.push(obj);

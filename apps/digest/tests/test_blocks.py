@@ -108,6 +108,11 @@ def test_schedule_notify_days_advance_reminders():
     txt_23_day = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 23), cfg, hhmm="14:00"), {}))
     assert "Завтра — бабушка с дедушкой приезжают в гости." in txt_23_day
 
+    # Timed dated event includes hour in reminder
+    timed_cfg = {"schedule": {"dates": {"2026-12-24": [{"time": "18:00", "title": "утренник", "notify_days": 3}]}}}
+    txt_timed = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 23), timed_cfg, hhmm="10:00"), {}))
+    assert "Завтра в шесть часов вечера — утренник." in txt_timed
+
     # 1 day before at night -> target_date is Dec 24, so spoken in tomorrow's plan once (no duplicate)
     txt_23_night = " ".join(s.text for s in schedule(make_ctx(dt.date(2026, 12, 23), cfg, hhmm="20:30"), {}))
     assert txt_23_night.lower().count("бабушка с дедушкой") == 1
