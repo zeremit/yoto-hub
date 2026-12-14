@@ -40,7 +40,7 @@ def test_google_oauth_happy_path_and_whitelist():
     def handler(req: httpx.Request) -> httpx.Response:
         if "oauth2.googleapis.com/token" in str(req.url):
             body = parse_qs(req.content.decode())
-            assert body["redirect_uri"] == ["https://yoto.example.com/morning/admin/auth/callback"]
+            assert body["redirect_uri"] == ["https://yoto.example.com/digest/admin/auth/callback"]
             return httpx.Response(200, json={"access_token": "tok-1"})
         if "openidconnect.googleapis.com/v1/userinfo" in str(req.url):
             assert req.headers["authorization"] == "Bearer tok-1"
@@ -55,7 +55,7 @@ def test_google_oauth_happy_path_and_whitelist():
         google_client_id="cid",
         google_client_secret="csec",
         allowed_emails=frozenset({"papa@gmail.com"}),
-        public_url="https://yoto.example.com/morning",
+        public_url="https://yoto.example.com/digest",
         session_secret="sec-123",
     )
     client = TestClient(_make_app(cfg, httpx.MockTransport(handler)),
@@ -67,19 +67,19 @@ def test_google_oauth_happy_path_and_whitelist():
     assert auth_resp.status_code == 302
     loc = urlparse(auth_resp.headers["location"])
     qs = parse_qs(loc.query)
-    assert qs["redirect_uri"] == ["https://yoto.example.com/morning/admin/auth/callback"]
+    assert qs["redirect_uri"] == ["https://yoto.example.com/digest/admin/auth/callback"]
     state = qs["state"][0]
 
     cb = client.get(f"/admin/auth/callback?code=abc&state={state}", follow_redirects=False)
     assert cb.status_code == 302
-    assert cb.headers["location"] == "/morning/admin"
+    assert cb.headers["location"] == "/digest/admin"
 
     me = client.get("/admin/protected")
     assert me.status_code == 200
     assert me.json()["email"] == "papa@gmail.com"
 
     out = client.post("/admin/logout", follow_redirects=False)
-    assert out.status_code == 302 and out.headers["location"] == "/morning/admin/login"
+    assert out.status_code == 302 and out.headers["location"] == "/digest/admin/login"
     assert client.get("/admin/protected").status_code == 401
 
 

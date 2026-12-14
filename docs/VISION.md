@@ -23,7 +23,7 @@ our own personalised, bilingual content and host it on our Synology NAS under ou
 ## Apps
 | App | Status | Description |
 |---|---|---|
-| [morning](../apps/morning/docs/SPEC.md) | MVP | Morning show card: greeting, weather, today's plan, countdowns, Polish word, riddle, song |
+| [digest](../apps/digest/docs/SPEC.md) | Active | All-day digest card: daypart greeting, weather, remaining plan, countdowns, Polish word, riddle, song + `/digest/admin` |
 | remote | idea | Parents' remote: volume/night-light schedules, rules, stats (Yoto API + MQTT) |
 | evening | idea | Evening card: "tomorrow you have…" |
 | voices | idea | Telegram bot: voice messages from grandparents land on a card |

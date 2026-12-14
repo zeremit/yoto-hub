@@ -6,7 +6,7 @@
 flowchart LR
     Y["Yoto Player"] -->|"HTTPS GET at play time"| SP["Nginx Proxy Manager<br/>yoto.DOMAIN · Let's Encrypt"]
     SP -->|"http://NAS:8085"| GW["gateway (Caddy)"]
-    GW -->|"/morning/*"| M["morning :8080"]
+    GW -->|"/digest/*"| M["digest :8080"]
     GW -.->|"/remote/* (future)"| R["remote"]
     M --- L["libs/yoto_common"]
     T["tools/yoto_card.py (laptop)"] -->|"REST /content"| YC["Yoto cloud"]
@@ -15,7 +15,7 @@ flowchart LR
 
 - **Nginx Proxy Manager** (already on the NAS) terminates TLS for `yoto.<domain>` (one proxy host). See ADR 0007.
 - **Gateway** (Caddy, `gateway/Caddyfile`) routes by path prefix and strips it:
-  `/morning/<token>/episode.mp3` -> `morning:8080/<token>/episode.mp3`. See ADR 0002.
+  `/digest/<token>/episode.mp3` -> `digest:8080/<token>/episode.mp3`. See ADR 0002.
 - **Apps** are independent containers listening on `:8080`, not exposed directly.
 - **Yoto cloud** stores the card -> playlist -> `trackUrl`; the **player itself** fetches the URL.
 

@@ -10,8 +10,8 @@
 		respond "ok" 200
 	}
 
-	handle_path /morning/* {
-		reverse_proxy morning:8080
+	handle_path /digest/* {
+		reverse_proxy digest:8080
 	}
 
 	# handle_path /remote/* {

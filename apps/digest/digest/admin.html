@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>yoto-hub · Digest Admin</title>
+<style>
+  :root{
+    --bg:#0f172a;--card:#1e293b;--border:#334155;--text:#e2e8f0;--muted:#94a3b8;
+    --accent:#38bdf8;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--in:#0b1220;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,Segoe UI,sans-serif;font-size:14px;line-height:1.45}
+  .wrap{max-width:960px;margin:0 auto;padding:16px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .title{font-size:18px;font-weight:700}
+  .user{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{padding:8px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted);cursor:pointer;font-weight:600}
+  .tab.active{background:var(--accent);color:#0f172a;border-color:var(--accent)}
+  .panel{display:none}
+  .panel.active{display:block}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+  .card h2{margin:0 0 12px;font-size:15px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  input,select,textarea{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--in);color:var(--text);font:inherit}
+  textarea{min-height:84px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .btn{padding:9px 14px;border-radius:9px;border:1px solid transparent;font-weight:600;cursor:pointer;font:inherit;background:var(--accent);color:#0f172a}
+  .btn:disabled{opacity:.5;cursor:wait}
+  .btn.sec{background:#334155;color:var(--text)}
+  .btn.warn{background:var(--warn);color:#0f172a}
+  .btn.ghost{background:transparent;border-color:var(--border);color:var(--muted)}
+  .pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;background:#334155;color:var(--text)}
+  .pill.ok{background:rgba(34,197,94,.18);color:#86efac}
+  .pill.bad{background:rgba(239,68,68,.2);color:#fca5a5}
+  .pill.ov{background:rgba(56,189,248,.18);color:#7dd3fc}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--in);border:1px solid var(--border);cursor:pointer;font-size:13px}
+  .chip.sel{border-color:var(--accent);background:rgba(56,189,248,.16);color:#bae6fd}
+  .chip button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:0 2px;line-height:1}
+  pre{background:var(--in);border:1px solid var(--border);border-radius:10px;padding:12px;white-space:pre-wrap;word-break:break-word;margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  .errbox{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13px;color:#fecaca}
+  audio{width:100%;margin-top:10px}
+  .toast{position:fixed;bottom:16px;right:16px;padding:10px 16px;border-radius:10px;background:#0f172a;border:1px solid var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;z-index:50}
+  .sched-day{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--in)}
+  .sched-item{display:grid;grid-template-columns:84px 1fr 1fr 34px;gap:6px;margin-top:6px}
+  @media(max-width:600px){.sched-item{grid-template-columns:1fr 1fr;}}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:22px;cursor:pointer}
+  .chk input{width:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">yoto-hub · Digest</div>
+    <div class="user">
+      <span id="userEmail">...</span>
+      <form id="logoutForm" method="post" action=""><button class="btn ghost" type="submit">Выйти</button></form>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="deck">Пульт</button>
+    <button class="tab" data-tab="ai">AI, модели и голос</button>
+    <button class="tab" data-tab="sched">Расписание и отсчёты</button>
+  </div>
+
+  <!-- TAB 1: DECK -->
+  <section id="tab-deck" class="panel active">
+    <div class="card">
+      <h2>Состояние выпуска <span id="servingBadge" class="pill">—</span></h2>
+      <div id="statusMeta" class="row"></div>
+      <div id="errorBox" class="errbox" style="display:none"></div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="btnRefresh">Обновить</button>
+        <button class="btn warn" id="btnRefreshFresh">Перегенерировать (no-cache)</button>
+        <button class="btn sec" id="btnReload">Обновить статус</button>
+      </div>
+      <audio id="player" controls preload="none"></audio>
+    </div>
+    <div class="card">
+      <h2>Текст последнего выпуска (episode.txt)</h2>
+      <pre id="transcriptBox">Загрузка...</pre>
+    </div>
+  </section>
+
+  <!-- TAB 2: AI & TTS -->
+  <section id="tab-ai" class="panel">
+    <div class="card">
+      <h2>LLM и список моделей <span id="ov-llm" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <div class="grid">
+        <div>
+          <label>Провайдер LLM</label>
+          <select id="llmProvider">
+            <option value="gemini">gemini</option>
+            <option value="openai">openai</option>
+          </select>
+        </div>
+        <div>
+          <label>Активная модель (<span id="keyHint"></span>)</label>
+          <input id="llmModel" placeholder="gemini-3.5-flash-lite">
+        </div>
+        <div>
+          <label>thinking_level (Gemini)</label>
+          <select id="llmThinking">
+            <option value="minimal">minimal</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+          </select>
+        </div>
+        <div><label>temperature</label><input id="llmTemp" type="number" step="0.05" min="0" max="2"></div>
+        <div><label>timeout (сек)</label><input id="llmTimeout" type="number" step="1" min="5" max="180"></div>
+        <div><label>retries</label><input id="llmRetries" type="number" step="1" min="0" max="5"></div>
+      </div>
+
+      <div id="openaiExtra" class="grid" style="margin-top:10px;display:none">
+        <div><label>OpenAI base_url</label><input id="openaiBaseUrl" placeholder="https://api.openai.com/v1"></div>
+      </div>
+
+      <div style="margin-top:14px">
+        <label>Используемые модели (кликни, чтобы выбрать активную)</label>
+        <div id="modelChips" class="chips"></div>
+        <div class="row" style="margin-top:6px">
+          <input id="newModelName" placeholder="Добавить модель (например gemini-3.5-flash-lite)" style="max-width:340px">
+          <button class="btn sec" id="btnAddModel" type="button">+ Добавить модель</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Режим текста и промпт <span id="ov-writer" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <div class="grid">
+        <div>
+          <label>Writer provider</label>
+          <select id="writerProvider">
+            <option value="llm">llm</option>
+            <option value="local">local</option>
+          </select>
+        </div>
+        <div>
+          <label class="chk"><input id="writerWeather" type="checkbox"> Переписывать погоду через LLM (rewrite_weather)</label>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <label>Дополнительные инструкции для LLM (extra_instructions)</label>
+        <textarea id="writerExtra" placeholder="Например: Добавляй короткую шутку про космос"></textarea>
+      </div>
+      <div style="margin-top:10px">
+        <label>Стили дня (по одному на строку, пустое = по умолчанию)</label>
+        <textarea id="writerStyles"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Голос (TTS) <span id="ov-tts" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <div class="grid">
+        <div>
+          <label>TTS провайдер</label>
+          <select id="ttsProvider">
+            <option value="google">google</option>
+            <option value="piper">piper</option>
+          </select>
+        </div>
+        <div><label>Скорость (Google speaking_rate / Piper length_scale)</label><input id="ttsRate" type="number" step="0.05" min="0.5" max="1.8"></div>
+        <div><label>Голос RU</label><input id="ttsRu"></div>
+        <div><label>Голос PL</label><input id="ttsPl"></div>
+        <div><label>Параллельных потоков (concurrency)</label><input id="ttsConc" type="number" min="1" max="8"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="btnSaveAi">Сохранить AI и голос</button>
+      <button class="btn warn" id="btnSaveAndRefresh">Сохранить и перегенерировать (no-cache)</button>
+      <button class="btn ghost" id="btnResetAi">Сбросить AI/TTS к YAML</button>
+    </div>
+  </section>
+
+  <!-- TAB 3: SCHEDULE & COUNTDOWNS -->
+  <section id="tab-sched" class="panel">
+    <div class="card">
+      <h2>Расписание по дням недели <span id="ov-schedule" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <div id="weeklyEditor"></div>
+      <label style="margin-top:10px">Разовые даты (schedule.dates в JSON)</label>
+      <textarea id="datesJson" style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>Обратный отсчёт (countdown) <span id="ov-countdown" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <textarea id="countdownJson" style="min-height:110px;font-family:monospace;font-size:12px"></textarea>
+    </div>
+
+    <div class="card">
+      <h2>Периоды дня и расписание рендера <span id="ov-render" class="pill ov" style="display:none">изменено в БД</span></h2>
+      <div class="grid">
+        <div><label>morning</label><input id="dpMorning"></div>
+        <div><label>day</label><input id="dpDay"></div>
+        <div><label>evening</label><input id="dpEvening"></div>
+        <div><label>night</label><input id="dpNight"></div>
+        <div><label>daily_at</label><input id="renDaily"></div>
+        <div><label>window.start</label><input id="renWinStart"></div>
+        <div><label>window.end</label><input id="renWinEnd"></div>
+        <div><label>window.every_minutes</label><input id="renWinEvery" type="number" min="5"></div>
+        <div><label>outside_window_minutes</label><input id="renOutside" type="number" min="0"></div>
+        <div><label>daytime_end</label><input id="renDayEnd"></div>
+        <div><label>cache_days</label><input id="renCacheDays" type="number" min="0"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="btnSaveSched">Сохранить расписание и время</button>
+      <button class="btn ghost" id="btnResetSched">Сбросить расписание к YAML</button>
+    </div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const BASE = window.location.pathname.replace(/\/+$/, "");
+document.getElementById("logoutForm").action = BASE + "/logout";
+
+const DAYS = [
+  ["mon","Понедельник"],["tue","Вторник"],["wed","Среда"],
+  ["thu","Четверг"],["fri","Пятница"],["sat","Суббота"],["sun","Воскресенье"]
+];
+let DATA = null;
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.display = "none", 3200);
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(BASE + path, {
+    headers: {"Content-Type": "application/json", ...(opts.headers || {})},
+    ...opts,
+  });
+  if (r.status === 401) {
+    window.location.href = BASE + "/login";
+    throw new Error("Unauthorized");
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || ("HTTP " + r.status));
+  return body;
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab,.panel").forEach(x => x.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  };
+});
+
+function renderStatus(d) {
+  document.getElementById("userEmail").textContent = d.user.email || "";
+  const st = d.state || {};
+  const lr = st.last_render || {};
+  const wr = lr.writer || {};
+  const sb = document.getElementById("servingBadge");
+  sb.textContent = (st.serving || "none") + " · " + (st.daypart || "");
+  sb.className = "pill " + (st.serving === "episode" && lr.fresh ? "ok" : "bad");
+
+  const pills = [
+    ["Модель", wr.model || wr.provider || "—"],
+    ["main", wr.main || "—"],
+    ["weather", wr.weather || "—"],
+    ["TTS", (lr.tts && lr.tts.provider) || "—"],
+    ["Рендер", lr.rendered_at ? `${lr.rendered_at.slice(11,19)} (${lr.render_seconds}s)` : "—"],
+    ["Длина", lr.duration_seconds ? `${lr.duration_seconds}s` : "—"],
+  ];
+  document.getElementById("statusMeta").innerHTML = pills.map(
+    ([k,v]) => `<span class="pill">${k}: <b>${v}</b></span>`
+  ).join("");
+
+  const errs = [];
+  if (st.last_error) errs.push(`Render error (${st.last_error_at || "?"}): ${st.last_error}`);
+  if (wr.errors) {
+    for (const [k, v] of Object.entries(wr.errors)) {
+      const txt = typeof v === "object" ? `[${v.at || "?"}] ${v.message}` : v;
+      errs.push(`writer.${k}: ${txt}`);
+    }
+  }
+  const eb = document.getElementById("errorBox");
+  if (errs.length) {
+    eb.textContent = errs.join("\n");
+    eb.style.display = "block";
+  } else {
+    eb.style.display = "none";
+  }
+  document.getElementById("transcriptBox").textContent = d.transcript || "(пусто)";
+  const player = document.getElementById("player");
+  player.src = BASE + "/api/episode.mp3?t=" + Date.now();
+}
+
+function renderModelChips() {
+  const prov = document.getElementById("llmProvider").value;
+  const active = document.getElementById("llmModel").value.trim();
+  const models = (((DATA.config || {}).admin || {}).models || {})[prov] || [];
+  const box = document.getElementById("modelChips");
+  box.innerHTML = "";
+  models.forEach((m, idx) => {
+    const el = document.createElement("span");
+    el.className = "chip" + (m === active ? " sel" : "");
+    el.innerHTML = `<span>${m}</span>`;
+    el.onclick = () => { document.getElementById("llmModel").value = m; renderModelChips(); };
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "×";
+    del.title = "Удалить из списка";
+    del.onclick = (e) => {
+      e.stopPropagation();
+      models.splice(idx, 1);
+      renderModelChips();
+    };
+    el.appendChild(del);
+    box.appendChild(el);
+  });
+  document.getElementById("openaiExtra").style.display = prov === "openai" ? "grid" : "none";
+  document.getElementById("keyHint").textContent =
+    (DATA.keys_configured || {})[prov] ? "ключ задан" : "ключ не задан в .env";
+}
+
+function fillForms(d) {
+  const cfg = d.config || {};
+  const ov = new Set(d.overrides || []);
+  ["llm","writer","tts","schedule","countdown","render"].forEach(s => {
+    const b = document.getElementById("ov-" + s);
+    if (b) b.style.display = ov.has(s) ? "inline-block" : "none";
+  });
+
+  const llm = cfg.llm || {};
+  const prov = llm.provider || "gemini";
+  document.getElementById("llmProvider").value = prov;
+  fillLlmProviderFields(prov);
+
+  const wr = cfg.writer || {};
+  const wllm = wr.llm || {};
+  document.getElementById("writerProvider").value = wr.provider || "llm";
+  document.getElementById("writerWeather").checked = wllm.rewrite_weather !== false;
+  document.getElementById("writerExtra").value = wllm.extra_instructions || "";
+  document.getElementById("writerStyles").value = (wllm.styles || []).join("\n");
+
+  const tts = cfg.tts || {};
+  const tprov = tts.provider || "piper";
+  document.getElementById("ttsProvider").value = tprov;
+  fillTtsProviderFields(tprov);
+
+  renderWeekly(cfg.schedule || {});
+  document.getElementById("datesJson").value = JSON.stringify((cfg.schedule || {}).dates || {}, null, 2);
+  document.getElementById("countdownJson").value = JSON.stringify(cfg.countdown || [], null, 2);
+
+  const dp = cfg.dayparts || {};
+  document.getElementById("dpMorning").value = dp.morning || "05:00";
+  document.getElementById("dpDay").value = dp.day || "12:00";
+  document.getElementById("dpEvening").value = dp.evening || "17:00";
+  document.getElementById("dpNight").value = dp.night || "20:00";
+
+  const ren = cfg.render || {};
+  const win = ren.window || {};
+  document.getElementById("renDaily").value = ren.daily_at || "05:30";
+  document.getElementById("renWinStart").value = win.start || "06:00";
+  document.getElementById("renWinEnd").value = win.end || "10:00";
+  document.getElementById("renWinEvery").value = win.every_minutes ?? 20;
+  document.getElementById("renOutside").value = ren.outside_window_minutes ?? 60;
+  document.getElementById("renDayEnd").value = ren.daytime_end || "22:00";
+  document.getElementById("renCacheDays").value = ren.cache_days ?? 14;
+}
+
+function fillLlmProviderFields(prov) {
+  const po = ((DATA.config || {}).llm || {})[prov] || {};
+  document.getElementById("llmModel").value = po.model || "";
+  document.getElementById("llmThinking").value = po.thinking_level || "low";
+  document.getElementById("llmTemp").value = po.temperature ?? 0.9;
+  document.getElementById("llmTimeout").value = po.timeout ?? 45;
+  document.getElementById("llmRetries").value = po.retries ?? 3;
+  document.getElementById("openaiBaseUrl").value = po.base_url || "";
+  renderModelChips();
+}
+
+function fillTtsProviderFields(prov) {
+  const po = ((DATA.config || {}).tts || {})[prov] || {};
+  document.getElementById("ttsRate").value = prov === "google" ? (po.speaking_rate ?? 0.95) : (po.length_scale ?? 1.1);
+  document.getElementById("ttsRu").value = (po.voices || {}).ru || "";
+  document.getElementById("ttsPl").value = (po.voices || {}).pl || "";
+  document.getElementById("ttsConc").value = po.concurrency ?? (prov === "google" ? 4 : 1);
+}
+
+document.getElementById("llmProvider").onchange = (e) => fillLlmProviderFields(e.target.value);
+document.getElementById("ttsProvider").onchange = (e) => fillTtsProviderFields(e.target.value);
+document.getElementById("llmModel").oninput = renderModelChips;
+
+document.getElementById("btnAddModel").onclick = () => {
+  const val = document.getElementById("newModelName").value.trim();
+  if (!val) return;
+  const prov = document.getElementById("llmProvider").value;
+  const models = (((DATA.config || {}).admin || {}).models || {});
+  models[prov] = models[prov] || [];
+  if (!models[prov].includes(val)) models[prov].push(val);
+  document.getElementById("llmModel").value = val;
+  document.getElementById("newModelName").value = "";
+  renderModelChips();
+};
+
+function renderWeekly(sched) {
+  const weekly = sched.weekly || {};
+  const box = document.getElementById("weeklyEditor");
+  box.innerHTML = "";
+  for (const [code, label] of DAYS) {
+    const items = weekly[code] || [];
+    const wrap = document.createElement("div");
+    wrap.className = "sched-day";
+    wrap.dataset.day = code;
+    wrap.innerHTML = `<div class="row" style="justify-content:space-between"><b>${label} (${code})</b>
+      <button type="button" class="btn sec" style="padding:4px 10px" onclick="addSchedRow('${code}')">+ событие</button></div>
+      <div class="items"></div>`;
+    const list = wrap.querySelector(".items");
+    items.forEach(it => appendSchedRow(list, it));
+    box.appendChild(wrap);
+  }
+}
+
+function appendSchedRow(list, it = {}) {
+  const row = document.createElement("div");
+  row.className = "sched-item";
+  row.innerHTML = `<input class="si-time" placeholder="08:30" value="${it.time || ""}">
+    <input class="si-title" placeholder="Название" value="${(it.title || "").replace(/"/g,'&quot;')}">
+    <input class="si-note" placeholder="Заметка (необяз.)" value="${(it.note || "").replace(/"/g,'&quot;')}">
+    <button type="button" class="btn ghost" style="padding:6px">×</button>`;
+  row.querySelector("button").onclick = () => row.remove();
+  list.appendChild(row);
+}
+window.addSchedRow = (code) => {
+  const wrap = document.querySelector(`.sched-day[data-day="${code}"] .items`);
+  appendSchedRow(wrap, {});
+};
+
+function collectAiSections() {
+  const lprov = document.getElementById("llmProvider").value;
+  const model = document.getElementById("llmModel").value.trim();
+  const lpatch = {
+    model,
+    temperature: Number(document.getElementById("llmTemp").value),
+    timeout: Number(document.getElementById("llmTimeout").value),
+    retries: Number(document.getElementById("llmRetries").value),
+  };
+  if (lprov === "gemini") lpatch.thinking_level = document.getElementById("llmThinking").value;
+  if (lprov === "openai") lpatch.base_url = document.getElementById("openaiBaseUrl").value.trim();
+
+  const styles = document.getElementById("writerStyles").value.split("\n").map(s => s.trim()).filter(Boolean);
+  const tprov = document.getElementById("ttsProvider").value;
+  const tpatch = {
+    voices: {
+      ru: document.getElementById("ttsRu").value.trim(),
+      pl: document.getElementById("ttsPl").value.trim(),
+    },
+    concurrency: Number(document.getElementById("ttsConc").value),
+  };
+  if (tprov === "google") tpatch.speaking_rate = Number(document.getElementById("ttsRate").value);
+  else tpatch.length_scale = Number(document.getElementById("ttsRate").value);
+
+  return {
+    llm: {provider: lprov, [lprov]: lpatch},
+    writer: {
+      provider: document.getElementById("writerProvider").value,
+      llm: {
+        rewrite_weather: document.getElementById("writerWeather").checked,
+        extra_instructions: document.getElementById("writerExtra").value,
+        styles,
+      },
+    },
+    tts: {provider: tprov, [tprov]: tpatch},
+    admin: {models: ((DATA.config || {}).admin || {}).models || {}},
+  };
+}
+
+function collectSchedSections() {
+  const weekly = {};
+  document.querySelectorAll(".sched-day").forEach(wrap => {
+    const code = wrap.dataset.day;
+    const rows = [];
+    wrap.querySelectorAll(".sched-item").forEach(r => {
+      const title = r.querySelector(".si-title").value.trim();
+      if (!title) return;
+      const obj = {title};
+      const time = r.querySelector(".si-time").value.trim();
+      const note = r.querySelector(".si-note").value.trim();
+      if (time) obj.time = time;
+      if (note) obj.note = note;
+      rows.push(obj);
+    });
+    weekly[code] = rows;
+  });
+  const dates = JSON.parse(document.getElementById("datesJson").value || "{}");
+  const countdown = JSON.parse(document.getElementById("countdownJson").value || "[]");
+  return {
+    schedule: {weekly, dates},
+    countdown,
+    dayparts: {
+      morning: document.getElementById("dpMorning").value.trim(),
+      day: document.getElementById("dpDay").value.trim(),
+      evening: document.getElementById("dpEvening").value.trim(),
+      night: document.getElementById("dpNight").value.trim(),
+    },
+    render: {
+      daily_at: document.getElementById("renDaily").value.trim(),
+      window: {
+        start: document.getElementById("renWinStart").value.trim(),
+        end: document.getElementById("renWinEnd").value.trim(),
+        every_minutes: Number(document.getElementById("renWinEvery").value),
+      },
+      outside_window_minutes: Number(document.getElementById("renOutside").value),
+      daytime_end: document.getElementById("renDayEnd").value.trim(),
+      cache_days: Number(document.getElementById("renCacheDays").value),
+    },
+  };
+}
+
+async function loadAll() {
+  DATA = await api("/api/state");
+  renderStatus(DATA);
+  fillForms(DATA);
+}
+
+async function doRefresh(noCache) {
+  const b1 = document.getElementById("btnRefresh");
+  const b2 = document.getElementById("btnRefreshFresh");
+  b1.disabled = b2.disabled = true;
+  try {
+    const res = await api("/api/refresh?no-cache=" + (noCache ? "true" : "false"), {method: "POST"});
+    DATA.state = res.state;
+    DATA.health = res.health;
+    DATA.transcript = res.transcript;
+    renderStatus(DATA);
+    toast(noCache ? "Перегенерировано без кэша!" : "Обновлено!");
+  } catch (e) {
+    toast("Ошибка: " + e.message);
+  } finally {
+    b1.disabled = b2.disabled = false;
+  }
+}
+
+document.getElementById("btnReload").onclick = () => loadAll().then(() => toast("Статус обновлён"));
+document.getElementById("btnRefresh").onclick = () => doRefresh(false);
+document.getElementById("btnRefreshFresh").onclick = () => doRefresh(true);
+
+document.getElementById("btnSaveAi").onclick = async () => {
+  try {
+    await api("/api/config", {method: "POST", body: JSON.stringify({sections: collectAiSections()})});
+    await loadAll();
+    toast("Настройки AI и TTS сохранены");
+  } catch (e) { toast("Ошибка: " + e.message); }
+};
+
+document.getElementById("btnSaveAndRefresh").onclick = async () => {
+  try {
+    await api("/api/config", {method: "POST", body: JSON.stringify({sections: collectAiSections()})});
+    await doRefresh(true);
+    await loadAll();
+  } catch (e) { toast("Ошибка: " + e.message); }
+};
+
+document.getElementById("btnResetAi").onclick = async () => {
+  for (const s of ["llm","writer","tts","admin"]) {
+    await api("/api/config/reset", {method: "POST", body: JSON.stringify({section: s})});
+  }
+  await loadAll();
+  toast("Сброшено к digest.yaml");
+};
+
+document.getElementById("btnSaveSched").onclick = async () => {
+  try {
+    await api("/api/config", {method: "POST", body: JSON.stringify({sections: collectSchedSections()})});
+    await loadAll();
+    toast("Расписание сохранено");
+  } catch (e) { toast("Ошибка: " + e.message); }
+};
+
+document.getElementById("btnResetSched").onclick = async () => {
+  for (const s of ["schedule","countdown","dayparts","render"]) {
+    await api("/api/config/reset", {method: "POST", body: JSON.stringify({section: s})});
+  }
+  await loadAll();
+  toast("Расписание сброшено к digest.yaml");
+};
+
+loadAll().catch(e => toast(e.message));
+</script>
+</body>
+</html>

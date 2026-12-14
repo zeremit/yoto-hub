@@ -5,11 +5,11 @@ from yoto_common.yoto.content import streaming_playlist
 
 
 def test_streaming_playlist_payload():
-    p = streaming_playlist("Доброе утро", "https://x.test/morning/T/episode.mp3", "desc")
+    p = streaming_playlist("Дайджест дня", "https://x.test/digest/T/episode.mp3", "desc")
     track = p["content"]["chapters"][0]["tracks"][0]
     assert track["type"] == "stream"
     assert track["format"] == "mp3"
-    assert track["trackUrl"] == "https://x.test/morning/T/episode.mp3"
+    assert track["trackUrl"] == "https://x.test/digest/T/episode.mp3"
     assert "cardId" not in p
 
 

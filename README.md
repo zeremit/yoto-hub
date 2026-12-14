@@ -5,14 +5,14 @@ The player streams audio from these apps via Yoto "Make Your Own" cards.
 
 | App | What it does |
 |---|---|
-| [`apps/morning`](apps/morning/docs/SPEC.md) | "Доброе утро" card: greeting, weather, today's plan, countdowns, Polish word of the day, riddle, song |
+| [`apps/digest`](apps/digest/docs/SPEC.md) | "Дайджест дня" card: daypart greeting, weather, remaining plan, countdowns, Polish word, riddle, song + `/digest/admin` |
 
 Specs: [VISION](docs/VISION.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [ROADMAP](docs/ROADMAP.md) ·
 [decisions](docs/decisions/) · agent rules in [AGENTS.md](AGENTS.md).
 
 ```
-MYO card -> Yoto Player -> https://yoto.<domain>/morning/<SECRET>/episode.mp3
-             -> Nginx Proxy Manager (TLS) -> gateway (Caddy) :8085 -> morning :8080
+MYO card -> Yoto Player -> https://yoto.<domain>/digest/<SECRET>/episode.mp3
+             -> Nginx Proxy Manager (TLS) -> gateway (Caddy) :8085 -> digest :8080
 ```
 
 ## Repository layout
@@ -30,19 +30,19 @@ docs/                 hub-level specs and ADRs
 ```bash
 make venv                       # .venv with all dependencies
 make test                       # all tests
-make text                       # today's morning transcript
+make text                       # today's digest transcript
 make text DATE=2026-12-24       # ...for another date
-SECRET_TOKEN=$(openssl rand -hex 16) make dev   # run morning on :8080 (needs ffmpeg in PATH)
+SECRET_TOKEN=$(openssl rand -hex 16) make dev   # run digest on :8080 (needs ffmpeg in PATH)
 ```
 
 ## How rendering works
 Episodes are **pre-rendered** in the background (05:30 full render, every 20 min 06:00–10:00,
 plus on new day / config change). Tapping the card just downloads the ready file.
-If today's episode is not ready yet, a short fallback plays. Details: [ADR 0003](apps/morning/docs/decisions/0003-prerender-schedule.md).
+If today's episode is not ready yet, a short fallback plays. Details: [ADR 0003](apps/digest/docs/decisions/0003-prerender-schedule.md).
 
 ## Build
 Every push to `main` runs the tests and publishes private images (ADR 0006):
-- `ghcr.io/zeremit/yoto-hub-morning:latest` / `:sha-<short>`
+- `ghcr.io/zeremit/yoto-hub-digest:latest` / `:sha-<short>`
 - `ghcr.io/zeremit/yoto-hub-gateway:latest` / `:sha-<short>`
 
 Check progress in the repo's **Actions** tab; images appear under **Packages**.
@@ -61,8 +61,8 @@ sudo docker login ghcr.io -u zeremit      # paste the token as the password
 mkdir -p /volume1/docker/yoto-hub/config && cd /volume1/docker/yoto-hub
 # copy from this repo:
 #   deploy/docker-compose.yml          -> ./docker-compose.yml
-#   deploy/.env.example                -> ./.env            (set MORNING_SECRET_TOKEN=$(openssl rand -hex 16))
-#   apps/morning/config.example.yaml   -> ./config/morning.yaml   (edit schedule, countdowns, ...)
+#   deploy/.env.example                -> ./.env            (set DIGEST_SECRET_TOKEN=$(openssl rand -hex 16))
+#   apps/digest/config.example.yaml    -> ./config/digest.yaml   (edit schedule, countdowns, ...)
 sudo docker compose up -d
 ```
 (`docker-compose` with a dash on older DSM.) Container Manager -> **Project -> Create** with this
@@ -70,9 +70,9 @@ folder works too.
 
 Check on the LAN:
 - `http://<nas-ip>:8085/health` -> `ok`
-- `http://<nas-ip>:8085/morning/health` -> render status (`fresh`, `render_seconds`, ...)
-- `http://<nas-ip>:8085/morning/<SECRET>/episode.txt` -> transcript
-- `http://<nas-ip>:8085/morning/<SECRET>/episode.mp3` -> listen
+- `http://<nas-ip>:8085/digest/health` -> render status (`fresh`, `render_seconds`, ...)
+- `http://<nas-ip>:8085/digest/<SECRET>/episode.txt` -> transcript
+- `http://<nas-ip>:8085/digest/<SECRET>/episode.mp3` -> listen
 
 The first start downloads Piper voices (~60 MB each); until then requests get `503` or the fallback.
 
@@ -84,15 +84,15 @@ The first start downloads Piper voices (~60 MB each); until then requests get `5
 - Block Common Exploits: on
 - **SSL** tab: Request a new Let's Encrypt certificate, Force SSL, HTTP/2
 
-Verify from a phone on mobile data: `https://yoto.<domain>/morning/<SECRET>/episode.mp3`.
+Verify from a phone on mobile data: `https://yoto.<domain>/digest/<SECRET>/episode.mp3`.
 
 ### 4. Create the Yoto card (on the Mac, once)
 1. https://yoto.dev -> create an app -> copy the **Client ID**; allow redirect URL `http://127.0.0.1:8787/callback`.
 2. ```bash
-   python3 tools/yoto_card.py --client-id <CLIENT_ID> --app morning \
-       --url https://yoto.<domain>/morning/<SECRET>/episode.mp3
+   python3 tools/yoto_card.py --client-id <CLIENT_ID> --app digest \
+       --url https://yoto.<domain>/digest/<SECRET>/episode.mp3
    ```
-3. Yoto app -> Library -> playlist **«Доброе утро»** -> link to a blank MYO card. Tap it on the player.
+3. Yoto app -> Library -> playlist **«Дайджест дня»** -> link to a blank MYO card. Tap it on the player.
 
 ### Updating
 ```bash
@@ -100,5 +100,5 @@ cd /volume1/docker/yoto-hub && sudo docker compose pull && sudo docker compose u
 ```
 Roll back: set `IMAGE_TAG=sha-xxxxxxx` in `.env` and run the same command.
 
-Config edits (`config/morning.yaml`) need no restart — they apply on the next render
-(within ~30 s), or force it: `https://yoto.<domain>/morning/<SECRET>/refresh`.
+Config edits (`config/digest.yaml` or `/digest/admin`) need no restart — they apply on the next render
+(within ~30 s), or force it: `https://yoto.<domain>/digest/<SECRET>/refresh`.

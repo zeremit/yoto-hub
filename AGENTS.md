@@ -52,8 +52,8 @@ app-only concerns go to `apps/<name>/docs/`.
 ```
 make venv     # create .venv
 make test     # all tests
-make text     # print today's morning transcript (DATE=YYYY-MM-DD)
-make dev      # run morning app locally (SECRET_TOKEN=... make dev)
+make text     # print today's digest transcript (DATE=YYYY-MM-DD)
+make dev      # run digest app locally (SECRET_TOKEN=... make dev)
 make up       # local docker compose up -d --build
 ```
 Deploy = push to `main` (CI publishes images), then on the NAS: `docker compose pull && docker compose up -d`.

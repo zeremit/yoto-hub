@@ -1,5 +1,5 @@
 # Test, then build & push images to GHCR (private, linked to this repo).
-#   ghcr.io/<owner>/yoto-hub-morning:{latest,sha-xxxxxxx}
+#   ghcr.io/<owner>/yoto-hub-digest:{latest,sha-xxxxxxx}
 #   ghcr.io/<owner>/yoto-hub-gateway:{latest,sha-xxxxxxx}
 name: build
 
@@ -40,9 +40,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: morning
+          - name: digest
             context: .
-            dockerfile: apps/morning/Dockerfile
+            dockerfile: apps/digest/Dockerfile
           - name: gateway
             context: gateway
             dockerfile: gateway/Dockerfile

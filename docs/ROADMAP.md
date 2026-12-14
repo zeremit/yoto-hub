@@ -4,7 +4,7 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 
 ## Now
 - [x] Monorepo structure, shared lib, gateway
-- [x] **morning** MVP (see [apps/morning/docs/ROADMAP.md](../apps/morning/docs/ROADMAP.md))
+- [x] **digest** (formerly `morning`) active (see [apps/digest/docs/ROADMAP.md](../apps/digest/docs/ROADMAP.md))
 - [x] CI: tests + private images on GHCR (ADR 0006)
 - [ ] First deploy to the DS718+ with `deploy/docker-compose.yml`
 - [ ] Nginx Proxy Manager host `yoto.<domain>` -> gateway (ADR 0007)
@@ -13,7 +13,7 @@ App-level backlogs live in `apps/<name>/docs/ROADMAP.md`.
 ## Next
 - [ ] **remote** — parents' remote control (candidate for Go, see ADR 0000):
   volume/night-light schedules, "bedtime" rules, listening stats, low-battery alerts,
-  plus current day state view (weather + remaining activities from `morning`).
+  plus current day state view (weather + remaining activities from `digest`).
   Yoto REST + MQTT.
 - [ ] Auto-play the morning episode at a set time without a card (Yoto API / MQTT command).
 

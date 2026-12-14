@@ -39,7 +39,7 @@ class AdminAuthConfig:
     google_client_id: str = ""
     google_client_secret: str = ""
     allowed_emails: frozenset[str] = frozenset()
-    public_url: str = ""  # e.g. https://yoto.example.com/morning
+    public_url: str = ""  # e.g. https://yoto.example.com/digest
     session_secret: str = ""
     dev_password: str = ""
 
@@ -179,7 +179,7 @@ def _login_html(cfg: AdminAuthConfig, error: str = "") -> str:
 </head>
 <body>
   <div class="card">
-    <h1>yoto-hub · Morning</h1>
+    <h1>yoto-hub · Digest</h1>
     <p>Панель управления для родителей</p>
     {err_html}
     {google_btn}

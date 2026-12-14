@@ -5,9 +5,9 @@ Runs on a bare macOS python3 (standard library only).
 
 1. Register an app at https://yoto.dev, copy its Client ID and allow the
    redirect URL http://127.0.0.1:8787/callback.
-2. Run, e.g. for the morning app:
-     python3 tools/yoto_card.py --client-id XXX --app morning \
-         --url https://yoto.example.com/morning/<SECRET_TOKEN>/episode.mp3
+2. Run, e.g. for the digest app:
+     python3 tools/yoto_card.py --client-id XXX --app digest \
+         --url https://yoto.example.com/digest/<SECRET_TOKEN>/episode.mp3
 3. In the Yoto app: Library -> the new playlist -> link it to a blank MYO card.
 
 Re-run with --card-id <id> to update the same playlist.
@@ -26,9 +26,9 @@ sys.path.insert(0, str(ROOT / "libs"))
 from yoto_common.yoto import YotoAuth, create_or_update_content, streaming_playlist  # noqa: E402
 
 APP_PRESETS = {
-    "morning": {
-        "title": "Доброе утро",
-        "description": "Morning show: weather, today's plan, Polish word of the day, a riddle.",
+    "digest": {
+        "title": "Дайджест дня",
+        "description": "Day digest: weather, today's plan, Polish word of the day, a riddle.",
     },
 }
 

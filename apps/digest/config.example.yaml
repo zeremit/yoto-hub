@@ -1,0 +1,159 @@
+# Digest app configuration. Re-read on every render: no restart needed after edits.
+# Values (names, phrases, schedule) are in Russian/Polish — that is what the child hears.
+
+child:
+  name: Тима          # how to address the child in Russian
+  name_pl: Tymek      # ...and in Polish
+  age: 6
+
+timezone: Europe/Warsaw
+location:
+  name_prepositional: Варшаве   # used as "погода в Варшаве"
+  latitude: 52.2297
+  longitude: 21.0122
+
+# --- Dayparts & render schedule (pre-rendered, never on request) -----------
+dayparts:
+  morning: "05:00"
+  day: "12:00"
+  evening: "17:00"
+  night: "20:00"              # after 20:00: calm bedtime mode, tomorrow's plan & weather, no music
+
+render:
+  daily_at: "05:30"             # full morning render
+  window:                       # frequent morning weather refreshes
+    start: "06:00"
+    end: "10:00"
+    every_minutes: 20
+  outside_window_minutes: 60    # daytime weather checks (10:00..22:00); 0 disables
+  daytime_end: "22:00"
+  stale_behavior: fallback      # fallback | yesterday — what to serve if today's episode isn't ready
+  cache_days: 14                # delete tts-cache / text-cache files unused for N days (0 disables)
+
+fallback:
+  text: "Привет, Тима! Выпуск ещё готовится. Приложи карточку через минутку!"
+
+# --- Text writer (pluggable, always falls back to local templates) --------
+writer:
+  provider: local               # local (templates, default) | llm | "my_module:MyWriter"
+  llm:
+    cache: true                 # separate caches for main script & weather
+    rewrite_weather: true       # rewrite weather in its own tiny call when weather changes
+    # styles:                   # optional custom daily styles (cycled by date)
+    #   - "тёплый и весёлый ведущий детского утреннего радио"
+    # extra_instructions: ""
+
+llm:
+  provider: gemini              # gemini | openai (works with OpenAI, DeepSeek, Ollama) | "mod:Cls"
+  gemini:
+    api_key: ${GEMINI_API_KEY}
+    model: ${GEMINI_MODEL:-gemini-3.8-flash}
+    thinking_level: low         # minimal | low | medium | high (minimal/low are fastest & cheapest)
+    temperature: 0.9
+    timeout: 45
+  openai:
+    api_key: ${OPENAI_API_KEY}
+    base_url: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    model: ${OPENAI_MODEL:-gpt-4o-mini}
+    temperature: 0.9
+
+# --- Text-to-speech (pluggable) -------------------------------------------
+tts:
+  provider: piper               # piper (local) | google | "my_module:MyTTS"
+  piper:
+    voices:                     # samples: https://rhasspy.github.io/piper-samples/
+      ru: ru_RU-irina-medium    # also: ru_RU-denis-medium, ru_RU-dmitri-medium, ru_RU-ruslan-medium
+      pl: pl_PL-gosia-medium    # also: pl_PL-darkman-medium, pl_PL-mc_speech-medium
+    length_scale: 1.1           # >1 = slower (better for a 6-year-old)
+  google:
+    api_key: ${GOOGLE_TTS_API_KEY}
+    voices:                     # https://cloud.google.com/text-to-speech/docs/voices
+      ru: ru-RU-Wavenet-A       # female: A, C, E | male: B, D
+      pl: pl-PL-Wavenet-F       # female: F | male: G (A–D were retired by Google)
+    speaking_rate: 0.95
+    concurrency: 4              # parallel TTS workers (default 4 for google, 1 for piper)
+
+audio:
+  bitrate: 128k
+
+# --- Blocks, in playback order ---------------------------------------------
+# Remove or reorder freely. Options: `- type: riddle` + parameters.
+blocks:
+  - greeting
+  - weather
+  - schedule
+  - countdown
+  - type: polish_word
+    dayparts: [morning, day, evening]   # skipped at night; morning teaches, day/evening recap
+    recap_in: [day, evening]
+  - type: riddle
+    dayparts: [morning]                 # one riddle in the morning only
+    think_seconds: 4
+  - type: goodbye
+    extra: "Мама и папа тебя очень любят!"
+  - type: music
+    enabled: true
+
+# --- Schedule ---------------------------------------------------------------
+# weekly: recurring items per weekday; dates: one-off additions (list) or
+# full replacement ({replace: true, items: [...]}).
+# Fields: time (HH:MM, optional), title, who, bring, note.
+schedule:
+  weekly:
+    monday:
+      - time: "08:30"
+        title: садик
+    tuesday:
+      - time: "08:30"
+        title: садик
+      - time: "16:00"
+        title: логопед
+        who: Анна Сергеевна
+        bring: тетрадку с заданиями
+        note: "Давай разомнём язычок: ла-ла-ла, ло-ло-ло!"
+    wednesday:
+      - time: "08:30"
+        title: садик
+      - time: "17:00"
+        title: бассейн
+        bring: шапочку и очки
+    thursday:
+      - time: "08:30"
+        title: садик
+      - time: "16:00"
+        title: логопед
+        who: Анна Сергеевна
+        bring: тетрадку с заданиями
+    friday:
+      - time: "08:30"
+        title: садик
+  dates:
+    "2026-12-24":
+      - title: едем в гости к бабушке
+    "2026-12-31":
+      replace: true
+      items:
+        - title: садика нет, готовимся к Новому году
+
+# --- Countdowns -------------------------------------------------------------
+countdown:
+  window_days: 30               # mention only if N days or fewer remain
+  events:
+    - name: Новый год           # nominative: "Завтра Новый год!"
+      name_gen: Нового года     # genitive:   "До Нового года осталось ..."
+      date: "01-01"             # MM-DD (yearly) or YYYY-MM-DD (once)
+    - name: день рождения мамы
+      name_gen: дня рождения мамы
+      date: "03-14"
+    - name: твой день рождения
+      name_gen: твоего дня рождения
+      date: "06-01"
+      today_text: "Сегодня твой день рождения! С днём рождения, Тима!"
+
+# --- Music ------------------------------------------------------------------
+music:
+  dir: /music                   # NAS folder mounted into the container
+  max_seconds: 180              # trim long tracks (with fade-out)
+  volume: 0.8
+  announce: true
+  play_at_night: false          # skip music after 20:00

@@ -6,9 +6,10 @@ import importlib
 import logging
 import time
 from pathlib import Path
-from typing import Any, Callable, Optional, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Optional, TypeVar
 
-import httpx
+if TYPE_CHECKING:
+    import httpx
 
 __version__ = "0.1.0"
 
@@ -24,9 +25,9 @@ def import_object(spec: str) -> Any:
     return getattr(module, attr) if attr else module
 
 
-def _retry_delay(attempt: int, err: Exception, backoff: tuple[float, ...]) -> float:
-    if isinstance(err, httpx.HTTPStatusError):
-        raw = err.response.headers.get("Retry-After", "").strip()
+def _retry_delay(attempt: int, err: Exception, backoff: tuple[float, ...], status_err_cls: type[Exception]) -> float:
+    if isinstance(err, status_err_cls):
+        raw = err.response.headers.get("Retry-After", "").strip()  # type: ignore[attr-defined]
         if raw.isdigit():
             return min(float(raw), 30.0)
     return backoff[min(attempt, len(backoff) - 1)]
@@ -41,6 +42,8 @@ def request_with_retry(
     label: str = "HTTP request",
 ) -> httpx.Response:
     """Run an HTTP call, retrying transient network errors, 408/429, and 5xx."""
+    import httpx  # lazy so stdlib-only tools importing yoto_common.yoto don't require httpx
+
     attempts = max(1, retries + 1)
     wait = sleep or time.sleep
     for attempt in range(attempts):
@@ -54,7 +57,7 @@ def request_with_retry(
             )
             if not retryable or attempt >= attempts - 1:
                 raise
-            delay = _retry_delay(attempt, err, backoff)
+            delay = _retry_delay(attempt, err, backoff, httpx.HTTPStatusError)
             log.warning("%s failed (%s); retrying in %.1fs (%d/%d)",
                         label, err, delay, attempt + 1, retries)
             if delay > 0:
