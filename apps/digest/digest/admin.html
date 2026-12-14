@@ -49,7 +49,10 @@
   .toast{position:fixed;bottom:16px;right:16px;padding:10px 16px;border-radius:10px;background:#0f172a;border:1px solid var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.45);display:none;z-index:50}
   .sched-day{border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--in)}
   .sched-item{display:grid;grid-template-columns:84px 1fr 1fr 34px;gap:6px;margin-top:6px}
-  @media(max-width:600px){.sched-item{grid-template-columns:1fr 1fr;}}
+  .date-item{display:grid;grid-template-columns:84px 1fr 1fr 90px 34px;gap:6px;margin-top:6px}
+  .date-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .date-head .chk{margin-top:0;font-size:12px;color:var(--muted)}
+  @media(max-width:650px){.sched-item,.date-item{grid-template-columns:1fr 1fr;}}
   .chk{display:flex;align-items:center;gap:8px;margin-top:22px;cursor:pointer}
   .chk input{width:auto}
   .tblwrap{overflow-x:auto}
@@ -196,8 +199,13 @@
     <div class="card">
       <h2><span data-i18n="weekly_card">Расписание по дням недели</span> <span id="ov-schedule" class="pill ov" style="display:none" data-i18n="ov_db">изменено в БД</span></h2>
       <div id="weeklyEditor"></div>
-      <label style="margin-top:10px" data-i18n-html="dates_label">Разовые даты (schedule.dates в JSON — можно добавить <code>"notify_days": 5</code> для напоминания заранее)</label>
-      <textarea id="datesJson" style="min-height:90px;font-family:monospace;font-size:12px"></textarea>
+    </div>
+
+    <div class="card">
+      <h2><span data-i18n="dates_card">Разовые даты и напоминания</span>
+        <button class="btn sec" id="btnAddDate" type="button" style="padding:5px 11px" data-i18n="btn_add_date">+ Добавить дату</button>
+      </h2>
+      <div id="datesEditor"></div>
     </div>
 
     <div class="card">
@@ -281,7 +289,11 @@ const I18N = {
     btn_save_refresh: "Сохранить и перегенерировать (no-cache)",
     btn_reset_ai: "Сбросить AI/TTS к YAML",
     weekly_card: "Расписание по дням недели",
-    dates_label: 'Разовые даты (schedule.dates в JSON — можно добавить <code>"notify_days": 5</code> для напоминания заранее)',
+    dates_card: "Разовые даты и напоминания",
+    btn_add_date: "+ Добавить дату",
+    replace_day: "Заменить весь день (без садика/обычных дел)",
+    ph_notify: "За N дн.",
+    del_date: "Удалить дату",
     countdown_card: "Обратный отсчёт (countdown)",
     render_card: "Периоды дня и расписание рендера",
     btn_save_sched: "Сохранить расписание и время",
@@ -348,7 +360,11 @@ const I18N = {
     btn_save_refresh: "Save & regenerate (no-cache)",
     btn_reset_ai: "Reset AI/TTS to YAML",
     weekly_card: "Weekly schedule",
-    dates_label: 'Dated events (schedule.dates JSON — add <code>"notify_days": 5</code> for advance reminders)',
+    dates_card: "Dated events & advance reminders",
+    btn_add_date: "+ Add date",
+    replace_day: "Replace regular weekday schedule",
+    ph_notify: "Days ahead",
+    del_date: "Delete date",
     countdown_card: "Countdowns (countdown)",
     render_card: "Dayparts & render schedule",
     btn_save_sched: "Save schedule & timing",
@@ -405,6 +421,10 @@ function applyLang(lang) {
   });
   document.querySelectorAll(".si-title").forEach(i => { i.placeholder = t("ph_title"); });
   document.querySelectorAll(".si-note").forEach(i => { i.placeholder = t("ph_note"); });
+  document.querySelectorAll(".di-notify").forEach(i => { i.placeholder = t("ph_notify"); });
+  document.querySelectorAll(".date-add").forEach(b => { b.textContent = t("add_event"); });
+  document.querySelectorAll(".date-rep-lbl").forEach(s => { s.textContent = t("replace_day"); });
+  document.querySelectorAll(".date-del").forEach(b => { b.title = t("del_date"); });
   if (DATA) {
     renderStatus(DATA);
     renderModelChips();
@@ -545,7 +565,7 @@ function fillForms(d) {
   fillTtsProviderFields(tprov);
 
   renderWeekly(cfg.schedule || {});
-  document.getElementById("datesJson").value = JSON.stringify((cfg.schedule || {}).dates || {}, null, 2);
+  renderDates(cfg.schedule || {});
   document.getElementById("countdownJson").value = JSON.stringify(cfg.countdown || {}, null, 2);
 
   const dp = cfg.dayparts || {};
@@ -633,6 +653,57 @@ window.addSchedRow = (code) => {
   appendSchedRow(wrap, {});
 };
 
+function appendDateRow(list, it = {}) {
+  const row = document.createElement("div");
+  row.className = "date-item";
+  const extra = {};
+  for (const [k, v] of Object.entries(it)) {
+    if (!["time","title","note","notify_days"].includes(k)) extra[k] = v;
+  }
+  row.dataset.extra = JSON.stringify(extra);
+  const nd = it.notify_days ? Number(it.notify_days) : "";
+  row.innerHTML = `<input class="si-time" placeholder="08:30" value="${it.time || ""}">
+    <input class="si-title" placeholder="${t("ph_title")}" value="${(it.title || "").replace(/"/g,'&quot;')}">
+    <input class="si-note" placeholder="${t("ph_note")}" value="${(it.note || "").replace(/"/g,'&quot;')}">
+    <input class="di-notify" type="number" min="0" max="90" title="${t("ph_notify")}" placeholder="${t("ph_notify")}" value="${nd}">
+    <button type="button" class="btn ghost" style="padding:6px">×</button>`;
+  row.querySelector("button").onclick = () => row.remove();
+  list.appendChild(row);
+}
+
+function appendDateCard(dateStr = "", entry = []) {
+  const isObj = entry && !Array.isArray(entry) && typeof entry === "object";
+  const replace = Boolean(isObj && entry.replace);
+  const items = isObj ? (entry.items || []) : (Array.isArray(entry) ? entry : []);
+  const box = document.getElementById("datesEditor");
+  const card = document.createElement("div");
+  card.className = "sched-day date-card";
+  card.innerHTML = `<div class="date-head">
+      <div class="row">
+        <input class="di-date" type="date" value="${dateStr}" style="width:155px">
+        <label class="chk"><input class="di-replace" type="checkbox" ${replace ? "checked" : ""}> <span class="date-rep-lbl">${t("replace_day")}</span></label>
+      </div>
+      <div class="row">
+        <button type="button" class="btn sec date-add" style="padding:4px 10px">${t("add_event")}</button>
+        <button type="button" class="btn ghost date-del" style="padding:4px 9px" title="${t("del_date")}">×</button>
+      </div>
+    </div>
+    <div class="items"></div>`;
+  const list = card.querySelector(".items");
+  (items.length ? items : [{}]).forEach(it => appendDateRow(list, it));
+  card.querySelector(".date-add").onclick = () => appendDateRow(list, {});
+  card.querySelector(".date-del").onclick = () => card.remove();
+  box.appendChild(card);
+}
+
+function renderDates(sched) {
+  const dates = sched.dates || {};
+  document.getElementById("datesEditor").innerHTML = "";
+  Object.keys(dates).sort().forEach(d => appendDateCard(d, dates[d]));
+}
+
+document.getElementById("btnAddDate").onclick = () => appendDateCard("", [{}]);
+
 function collectAiSections() {
   const lprov = document.getElementById("llmProvider").value;
   const model = document.getElementById("llmModel").value.trim();
@@ -689,7 +760,28 @@ function collectSchedSections() {
     });
     weekly[code] = rows;
   });
-  const dates = JSON.parse(document.getElementById("datesJson").value || "{}");
+  const dates = {};
+  document.querySelectorAll("#datesEditor .date-card").forEach(card => {
+    const day = card.querySelector(".di-date").value.trim();
+    if (!day) return;
+    const rows = [];
+    card.querySelectorAll(".date-item").forEach(r => {
+      const title = r.querySelector(".si-title").value.trim();
+      if (!title) return;
+      let obj = {};
+      try { obj = JSON.parse(r.dataset.extra || "{}"); } catch (_) {}
+      obj.title = title;
+      const time = r.querySelector(".si-time").value.trim();
+      const note = r.querySelector(".si-note").value.trim();
+      const notify = Number(r.querySelector(".di-notify").value);
+      if (time) obj.time = time;
+      if (note) obj.note = note;
+      if (notify > 0) obj.notify_days = notify;
+      rows.push(obj);
+    });
+    if (!rows.length) return;
+    dates[day] = card.querySelector(".di-replace").checked ? {replace: true, items: rows} : rows;
+  });
   const countdown = JSON.parse(document.getElementById("countdownJson").value || "{}");
   return {
     schedule: {weekly, dates},
